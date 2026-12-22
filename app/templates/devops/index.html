@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+{% block title %}Why DevOps? — Architecture & CI/CD Showcase{% endblock %}
+{% block page_heading %}Why This Project Is DevOps{% endblock %}
+{% block page_subheading %}Every DevOps, CI/CD, Containerization, Observability &amp; DevSecOps practice used in this website{% endblock %}
+
+{% macro devops_body() %}
+<!-- Hero Banner -->
+<div class="pet-card mb-4 overflow-hidden" style="background: linear-gradient(135deg, rgba(37,99,235,0.08), rgba(13,148,136,0.08)); border-color: rgba(37,99,235,0.22);">
+    <div class="pet-card-body p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div style="max-width: 720px;">
+                <span class="badge bg-primary rounded-pill px-3 py-2 mb-2">
+                    <i class="bi bi-infinity me-1"></i> DevOps Mini Project Showcase
+                </span>
+                <h2 class="h3 fw-bold mb-2">Personal Expense Tracker: Design &amp; Deployment Using Docker &amp; GitHub Actions CI/CD</h2>
+                <p class="text-muted mb-0">
+                    The expense tracker is the <strong>real working web application</strong> used to demonstrate the complete <strong>DevOps lifecycle</strong> — from Git branching and automated testing to Docker orchestration, GitHub Actions CI/CD, DevSecOps hardening, and Prometheus/Grafana observability.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{{ repo_url }}" target="_blank" rel="noopener" class="btn btn-dark d-inline-flex align-items-center gap-2">
+                    <i class="bi bi-github"></i> View GitHub Repo
+                </a>
+                <a href="{{ repo_url }}/actions" target="_blank" rel="noopener" class="btn btn-outline-primary d-inline-flex align-items-center gap-2">
+                    <i class="bi bi-play-btn"></i> Actions CI/CD
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Live Runtime Telemetry Strip -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card">
+            <div class="kpi-label">App &amp; Python</div>
+            <div class="kpi-value">v{{ live_stats.app_version }}</div>
+            <div class="kpi-meta"><i class="bi bi-filetype-py me-1"></i> Python {{ live_stats.python_version }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card">
+            <div class="kpi-label">Blueprints &amp; Routes</div>
+            <div class="kpi-value">{{ live_stats.route_count }}</div>
+            <div class="kpi-meta"><i class="bi bi-diagram-2 me-1"></i> {{ live_stats.blueprint_count }} modular Blueprints</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card">
+            <div class="kpi-label">Live DB &amp; Uptime</div>
+            <div class="kpi-value {% if live_stats.db_connected %}text-success{% else %}text-danger{% endif %}">
+                {{ 'Healthy' if live_stats.db_connected else 'Down' }}
+            </div>
+            <div class="kpi-meta"><i class="bi bi-clock me-1"></i> {{ live_stats.uptime_sec }}s &bull; {{ live_stats.total_requests }} reqs</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card">
+            <div class="kpi-label">DevOps Artifacts</div>
+            <div class="kpi-value text-primary">{{ live_stats.artifacts_present }} / {{ live_stats.artifacts_total }}</div>
+            <div class="kpi-meta"><i class="bi bi-check-circle-fill text-success me-1"></i> Verified on disk right now</div>
+        </div>
+    </div>
+</div>
+
+<!-- End-to-End CI/CD Pipeline Visual -->
+<div class="pet-card mb-4">
+    <div class="pet-card-header border-bottom pb-3">
+        <div>
+            <h3 class="pet-card-title"><i class="bi bi-signpost-split me-2 text-primary"></i>End-to-End CI/CD Pipeline Flow</h3>
+            <p class="pet-card-subtitle mb-0">Every push travels through automated quality, security, database, and container gates before deployment</p>
+        </div>
+    </div>
+    <div class="pet-card-body">
+        <div class="row g-2 align-items-stretch">
+            {% for title, sub, icon, color in pipeline_stages %}
+            <div class="col-6 col-md-3 col-xl">
+                <div class="p-3 rounded-4 border h-100 text-center bg-light-subtle d-flex flex-column justify-content-center align-items-center">
+                    <span class="kpi-icon mb-2" style="background: {{ color }}1a; color: {{ color }};">
+                        <i class="bi {{ icon }}"></i>
+                    </span>
+                    <div class="fw-bold small">{{ title }}</div>
+                    <div class="text-muted" style="font-size: 0.72rem;">{{ sub }}</div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<!-- 9 Core DevOps Pillars Grid -->
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <div>
+        <h3 class="h5 fw-bold mb-0">All DevOps Practices Used in This Website</h3>
+        <div class="small text-muted">Each card maps directly to real code and configs running in this repository</div>
+    </div>
+</div>
+
+<div class="row g-3 g-lg-4 mb-4">
+    {% for pillar in pillars %}
+    <div class="col-12 col-md-6 col-xl-4">
+        <div class="pet-card pet-card-hover h-100">
+            <div class="pet-card-header pb-2">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="kpi-icon flex-shrink-0" style="background: {{ pillar.color }}1a; color: {{ pillar.color }};">
+                        <i class="bi {{ pillar.icon }}"></i>
+                    </span>
+                    <div>
+                        <h4 class="pet-card-title mb-0">{{ pillar.title }}</h4>
+                        <span class="badge bg-light border text-dark mt-1" style="font-size: 0.7rem;">{{ pillar.badge }}</span>
+                    </div>
+                </div>
+            </div>
+            <div class="pet-card-body pt-2">
+                <p class="small text-muted mb-2"><strong>Why DevOps:</strong> {{ pillar.why }}</p>
+                <ul class="small ps-3 mb-0 d-flex flex-column gap-1">
+                    {% for pt in pillar.points %}
+                    <li>{{ pt }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Live DevOps Artifacts & Quick Probe Links -->
+<div class="row g-4">
+    <div class="col-12 col-lg-8">
+        <div class="pet-card h-100">
+            <div class="pet-card-header border-bottom pb-3">
+                <div>
+                    <h3 class="pet-card-title"><i class="bi bi-folder-check me-2 text-success"></i>Live Repository DevOps Artifacts</h3>
+                    <p class="pet-card-subtitle mb-0">Checked dynamically on disk every time you open this page</p>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table pet-table mb-0">
+                    <thead>
+                        <tr>
+                            <th>File</th>
+                            <th>Role</th>
+                            <th>Category</th>
+                            <th class="text-end">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for art in artifacts %}
+                        <tr>
+                            <td><code class="small fw-semibold">{{ art.path }}</code></td>
+                            <td class="small text-muted">{{ art.description }}</td>
+                            <td><span class="badge bg-light border text-dark">{{ art.category }}</span></td>
+                            <td class="text-end">
+                                {% if art.present %}
+                                    <span class="badge bg-success-subtle text-success"><i class="bi bi-check-circle-fill me-1"></i>Present</span>
+                                {% else %}
+                                    <span class="badge bg-danger-subtle text-danger">Missing</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-4">
+        <div class="pet-card h-100">
+            <div class="pet-card-header border-bottom pb-3">
+                <div>
+                    <h3 class="pet-card-title"><i class="bi bi-broadcast me-2 text-primary"></i>Live Proof Endpoints</h3>
+                    <p class="pet-card-subtitle mb-0">Click to inspect real telemetry right now</p>
+                </div>
+            </div>
+            <div class="pet-card-body d-flex flex-column gap-2">
+                <a href="{{ url_for('ops.health_live') }}" target="_blank" class="btn btn-light border text-start d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-heart-pulse text-success me-2"></i><code>GET /health/live</code></span>
+                    <i class="bi bi-box-arrow-up-right small text-muted"></i>
+                </a>
+                <a href="{{ url_for('ops.health_ready') }}" target="_blank" class="btn btn-light border text-start d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-database-check text-primary me-2"></i><code>GET /health/ready</code></span>
+                    <i class="bi bi-box-arrow-up-right small text-muted"></i>
+                </a>
+                <a href="{{ url_for('ops.metrics') }}" target="_blank" class="btn btn-light border text-start d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-speedometer text-danger me-2"></i><code>GET /metrics</code></span>
+                    <i class="bi bi-box-arrow-up-right small text-muted"></i>
+                </a>
+                <a href="{{ repo_url }}/actions" target="_blank" rel="noopener" class="btn btn-light border text-start d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-github me-2"></i>GitHub Actions Runs</span>
+                    <i class="bi bi-box-arrow-up-right small text-muted"></i>
+                </a>
+                <hr class="my-2">
+                <div class="small text-muted">
+                    <div class="fw-semibold text-dark mb-1">Key Docker Commands:</div>
+                    <code class="d-block p-2 rounded-3 bg-light border mb-2">docker compose up --build -d</code>
+                    <code class="d-block p-2 rounded-3 bg-light border mb-2">docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d</code>
+                    <code class="d-block p-2 rounded-3 bg-light border">.\scripts\verify_docker.ps1 -VerifyPersistence</code>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endmacro %}
+
+{% block content %}
+{{ devops_body() }}
+{% endblock %}
+
+{% block public_content %}
+<div class="container py-4">
+    <div class="mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <h1 class="h3 fw-bold mb-1">Why This Project Is DevOps</h1>
+            <p class="text-muted small mb-0">Live interactive breakdown of every DevOps practice powering this website</p>
+        </div>
+        <a href="{{ url_for('main.landing') }}" class="btn btn-light border btn-sm">
+            <i class="bi bi-arrow-left me-1"></i> Back to Home
+        </a>
+    </div>
+    {{ devops_body() }}
+</div>
+{% endblock %}
