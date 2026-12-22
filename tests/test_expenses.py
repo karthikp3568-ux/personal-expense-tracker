@@ -135,3 +135,62 @@ def test_history_pagination(client, register_and_login, add_expense_record):
     assert page2.status_code == 200
     assert b"Page <strong>1</strong> of <strong>2</strong>" in page1.data
     assert b"Page <strong>2</strong> of <strong>2</strong>" in page2.data
+
+
+def test_add_multiple_expenses_batch_and_atomic_validation(app, client, register_and_login):
+    from werkzeug.datastructures import MultiDict
+
+    register_and_login()
+    today = date.today().isoformat()
+
+    # Valid batch of 3 expenses (1 primary + 2 extra + 1 blank ignored row)
+    payload = MultiDict(
+        [
+            ("amount", "150.00"),
+            ("category", "Food"),
+            ("description", "Batch Breakfast"),
+            ("transaction_date", today),
+            ("extra_amount", "450.50"),
+            ("extra_category", "Groceries"),
+            ("extra_description", "Batch Market"),
+            ("extra_date", today),
+            ("extra_amount", "80.00"),
+            ("extra_category", "Transportation"),
+            ("extra_description", "Batch Metro"),
+            ("extra_date", today),
+            ("extra_amount", ""),
+            ("extra_category", "Food"),
+            ("extra_description", ""),
+            ("extra_date", today),
+        ]
+    )
+    resp = client.post("/expenses/add", data=payload, follow_redirects=True)
+    assert resp.status_code == 200
+    assert b"Added 3 expenses successfully" in resp.data
+
+    with app.app_context():
+        uid = user_model.get_user_by_username("alice")["id"]
+        rows = transaction_model.list_transactions(uid, limit=20)
+        assert len(rows) == 3
+        assert round(sum(float(r["amount"]) for r in rows), 2) == 680.50
+
+    # Atomic validation: 1 invalid extra row blocks entire batch (0 new rows added)
+    bad_payload = MultiDict(
+        [
+            ("amount", "200.00"),
+            ("category", "Food"),
+            ("description", "Should Not Save"),
+            ("transaction_date", today),
+            ("extra_amount", "-50.00"),
+            ("extra_category", "Food"),
+            ("extra_description", "Negative Row"),
+            ("extra_date", today),
+        ]
+    )
+    bad_resp = client.post("/expenses/add", data=bad_payload)
+    assert bad_resp.status_code == 400
+    assert b"Expense #2" in bad_resp.data
+
+    with app.app_context():
+        rows_after = transaction_model.list_transactions(uid, limit=20)
+        assert len(rows_after) == 3
