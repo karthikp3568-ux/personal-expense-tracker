@@ -48,10 +48,16 @@ def api_ask():
             400,
         )
 
-    currency_symbol = (
-        session.get("currency_symbol")
-        or current_app.config.get("CURRENCY_SYMBOL", "₹")
-    )
+    currency_symbol = session.get("currency_symbol")
+    if not currency_symbol:
+        from app.models import settings_model
+
+        prefs = settings_model.get_settings(session["user_id"])
+        currency_symbol = (
+            prefs.get("currency_symbol")
+            or current_app.config.get("CURRENCY_SYMBOL", "₹")
+        )
+        session["currency_symbol"] = currency_symbol
     result = assistant_service.answer_question(
         user_id=session["user_id"],
         question=question,

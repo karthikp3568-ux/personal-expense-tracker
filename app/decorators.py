@@ -1,7 +1,28 @@
 """Route protection decorators for authentication state."""
 
 from functools import wraps
+from urllib.parse import urljoin, urlparse
 from flask import flash, redirect, request, session, url_for
+
+
+def is_safe_redirect_target(target):
+    """Validate that a redirect target stays strictly on the same origin."""
+    if not target or not isinstance(target, str):
+        return False
+    cleaned = target.strip()
+    if "\\" in cleaned or any(ord(ch) < 32 or ord(ch) == 127 for ch in cleaned):
+        return False
+    parsed = urlparse(cleaned)
+    if (
+        parsed.scheme
+        or parsed.netloc
+        or not cleaned.startswith("/")
+        or cleaned.startswith("//")
+    ):
+        return False
+    host_url = urlparse(request.host_url)
+    test_url = urlparse(urljoin(request.host_url, cleaned))
+    return test_url.scheme in ("http", "https") and test_url.netloc == host_url.netloc
 
 
 def login_required(view):

@@ -18,7 +18,10 @@ class BaseConfig:
 
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-change-me-in-production")
     APP_NAME = "Personal Expense Tracker"
+    APP_VERSION = os.environ.get("APP_VERSION", "3.0.0")
     CURRENCY_SYMBOL = os.environ.get("CURRENCY_SYMBOL", "₹")
+    MAX_CONTENT_LENGTH = int(os.environ.get("MAX_CONTENT_LENGTH", str(8 * 1024 * 1024)))
+    METRICS_TOKEN = os.environ.get("METRICS_TOKEN") or None
 
     # Session hardening
     SESSION_COOKIE_HTTPONLY = True
@@ -36,6 +39,7 @@ class BaseConfig:
     DB_NAME = os.environ.get("DB_NAME", "personal_expense_tracker")
     DB_USER = os.environ.get("DB_USER", "expense_user")
     DB_PASSWORD = os.environ.get("DB_PASSWORD", "")
+    DB_SSL_CA = os.environ.get("DB_SSL_CA") or None
     DB_CONNECT_RETRIES = int(os.environ.get("DB_CONNECT_RETRIES", "15"))
     DB_CONNECT_RETRY_DELAY = float(os.environ.get("DB_CONNECT_RETRY_DELAY", "2"))
 
@@ -89,6 +93,7 @@ class ProductionConfig(BaseConfig):
 
     DEBUG = False
     TESTING = False
+    SESSION_COOKIE_SECURE = _as_bool(os.environ.get("SESSION_COOKIE_SECURE"), True)
 
 
 CONFIG_MAP = {

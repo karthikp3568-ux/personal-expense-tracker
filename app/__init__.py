@@ -162,6 +162,16 @@ def create_app(config_name=None, config_override=None):
     def not_found(error):
         return render_template("errors/404.html"), 404
 
+    @app.errorhandler(413)
+    def payload_too_large(error):
+        return (
+            render_template(
+                "errors/403.html",
+                message="Uploaded file is too large. Maximum allowed upload size is 8 MB.",
+            ),
+            413,
+        )
+
     @app.errorhandler(500)
     def internal_error(error):
         logger.exception("Unhandled server error: %s", error)

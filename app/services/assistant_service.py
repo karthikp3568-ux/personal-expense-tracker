@@ -758,8 +758,25 @@ def answer_question(user_id, question, currency_symbol="₹", reference_date=Non
     ):
         return _handle_category_spend(user_id, today, currency_symbol, matched_cat, text)
 
-    # 9. Total spend this month / last month
+    # 9. Total spend this year / this month / last month
     if any(kw in text for kw in ("spend", "spent", "spending", "expense", "expenses")):
+        if "this year" in text or "ytd" in text or "year to date" in text or "annual" in text:
+            stats = transaction_model.get_period_total(user_id, today.year)
+            total = float(stats["total"] or 0.0)
+            count = int(stats["tx_count"] or 0)
+            return {
+                "answer": (
+                    f"You have spent {_fmt(total, currency_symbol)} across "
+                    f"{count} transaction{'' if count == 1 else 's'} in {today.year} so far."
+                ),
+                "intent": "year_spend",
+                "data": {"year": today.year, "total": round(total, 2), "tx_count": count},
+                "suggestions": [
+                    "How much have I saved this year?",
+                    "What is my highest expense category?",
+                    "Compare this month with last month",
+                ],
+            }
         if "last month" in text or "previous month" in text:
             return _handle_month_spend(user_id, today, currency_symbol, use_last_month=True)
         return _handle_month_spend(user_id, today, currency_symbol, use_last_month=False)

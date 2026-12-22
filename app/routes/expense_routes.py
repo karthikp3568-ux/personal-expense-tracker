@@ -12,7 +12,7 @@ from flask import (
     url_for,
 )
 from app.constants import CATEGORIES, MONTH_NAMES, SORT_LABELS
-from app.decorators import login_required
+from app.decorators import is_safe_redirect_target, login_required
 from app.forms.expense_forms import ExpenseForm
 from app.services import expense_service
 
@@ -123,6 +123,6 @@ def delete(transaction_id):
 
     flash("Expense deleted successfully.", "info")
     next_url = request.form.get("next")
-    if next_url and next_url.startswith("/") and not next_url.startswith("//"):
+    if is_safe_redirect_target(next_url):
         return redirect(next_url)
     return redirect(url_for("expenses.history"))

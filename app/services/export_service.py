@@ -59,9 +59,14 @@ def build_json_export(transactions):
     return json.dumps(payload, indent=2)
 
 
+MAX_CSV_BYTES = 8 * 1024 * 1024
+
+
 def _decode_stream(file_stream):
-    """Read a binary or text stream safely into a UTF-8 StringIO buffer."""
-    raw = file_stream.read()
+    """Read a binary or text stream safely (bounded to 8 MB) into a UTF-8 StringIO buffer."""
+    raw = file_stream.read(MAX_CSV_BYTES + 1)
+    if len(raw) > MAX_CSV_BYTES:
+        raise ValueError("CSV file exceeds the maximum allowed size of 8 MB.")
     if isinstance(raw, bytes):
         text = raw.decode("utf-8-sig", errors="replace")
     else:

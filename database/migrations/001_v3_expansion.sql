@@ -7,10 +7,30 @@
 
 USE `personal_expense_tracker`;
 
--- Extend recurring_expenses safely for recurring income & duplicate guard
-ALTER TABLE `recurring_expenses`
-    ADD COLUMN IF NOT EXISTS `kind` VARCHAR(20) NOT NULL DEFAULT 'expense',
-    ADD COLUMN IF NOT EXISTS `last_processed_date` DATE NULL;
+-- Extend recurring_expenses safely for recurring income & duplicate guard (MySQL 8.0 compatible)
+SET @col_kind := (
+    SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'recurring_expenses' AND COLUMN_NAME = 'kind'
+);
+SET @sql_kind := IF(@col_kind = 0,
+    "ALTER TABLE `recurring_expenses` ADD COLUMN `kind` VARCHAR(20) NOT NULL DEFAULT 'expense'",
+    "SELECT 'kind column already exists'"
+);
+PREPARE stmt_kind FROM @sql_kind;
+EXECUTE stmt_kind;
+DEALLOCATE PREPARE stmt_kind;
+
+SET @col_lpd := (
+    SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'recurring_expenses' AND COLUMN_NAME = 'last_processed_date'
+);
+SET @sql_lpd := IF(@col_lpd = 0,
+    "ALTER TABLE `recurring_expenses` ADD COLUMN `last_processed_date` DATE NULL",
+    "SELECT 'last_processed_date column already exists'"
+);
+PREPARE stmt_lpd FROM @sql_lpd;
+EXECUTE stmt_lpd;
+DEALLOCATE PREPARE stmt_lpd;
 
 -- -----------------------------------------------------------------------------
 -- Table: subscriptions

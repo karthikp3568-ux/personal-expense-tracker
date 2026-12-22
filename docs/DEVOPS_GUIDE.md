@@ -107,7 +107,7 @@ It runs **automatically** on every push/pull request to `main`, `master`, `devel
 8. **GHCR Image Publish** (only on pushes to `main`).
 
 > **Capture Screenshot 5:** GitHub **Actions** tab showing a green **Personal Expense Tracker CI** run with both jobs (`build-and-test` and `docker-build`) passing.
-> **Capture Screenshot 6:** Expanded Pytest step log showing all 17 tests `PASSED` against MySQL 8.0 + downloadable `pytest-reports` artifact.
+> **Capture Screenshot 6:** Expanded Pytest step log showing all 46 tests `PASSED` against MySQL 8.0 + downloadable `pytest-reports` artifact.
 
 ---
 

@@ -266,7 +266,7 @@ def extract_receipt_data(file_storage):
         stream.seek(0)
     except Exception:
         pass
-    raw_bytes = stream.read()
+    raw_bytes = stream.read(MAX_FILE_SIZE_BYTES + 1)
     size_bytes = len(raw_bytes)
 
     if size_bytes == 0:
@@ -282,12 +282,19 @@ def extract_receipt_data(file_storage):
             "ocr_available": False,
         }
 
+    Image.MAX_IMAGE_PIXELS = 20_000_000
     try:
         with Image.open(io.BytesIO(raw_bytes)) as img:
             img_format = (img.format or "").upper()
             width, height = img.size
+            if width > 6000 or height > 6000:
+                return {
+                    "ok": False,
+                    "error": "Receipt image dimensions exceed 6000×6000 pixels.",
+                    "ocr_available": False,
+                }
             img.verify()
-    except (UnidentifiedImageError, OSError, SyntaxError):
+    except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError):
         return {
             "ok": False,
             "error": "The uploaded file is not a valid or readable image.",
