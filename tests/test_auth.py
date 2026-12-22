@@ -146,3 +146,38 @@ def test_profile_change_password(client, register_and_login):
     )
     assert resp.status_code == 200
     assert b"updated successfully" in resp.data
+
+
+def test_demo_account_test_run_button_and_idempotent_seed(app, client):
+    from app.models import transaction_model, user_model
+
+    landing = client.get("/")
+    assert landing.status_code == 200
+    assert b"Demo Account Test Run" in landing.data
+
+    login_page = client.get("/login")
+    assert login_page.status_code == 200
+    assert b"Demo Account Test Run" in login_page.data
+
+    resp1 = client.post("/demo-login", follow_redirects=True)
+    assert resp1.status_code == 200
+    assert b"Financial Dashboard" in resp1.data
+
+    with app.app_context():
+        uid = user_model.get_user_by_username("demo")["id"]
+        count1 = int(transaction_model.get_user_lifetime_stats(uid)["tx_count"])
+        assert count1 >= 10
+
+    client.post("/logout")
+    resp2 = client.post("/demo-login", follow_redirects=True)
+    assert resp2.status_code == 200
+    with app.app_context():
+        count2 = int(transaction_model.get_user_lifetime_stats(uid)["tx_count"])
+        assert count2 == count1
+
+    app.config["DEMO_LOGIN_ENABLED"] = False
+    try:
+        disabled = client.post("/demo-login")
+        assert disabled.status_code == 403
+    finally:
+        app.config["DEMO_LOGIN_ENABLED"] = True
