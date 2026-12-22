@@ -1,65 +1,255 @@
 {% extends "base.html" %}
 {% block title %}Add Expense{% endblock %}
-{% block page_heading %}Add New Expense{% endblock %}
-{% block page_subheading %}Record a transaction into your personal ledger{% endblock %}
+{% block page_heading %}Add Expense{% endblock %}
+{% block page_subheading %}Record one or multiple transactions at a time into your personal ledger{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center">
-    <div class="col-12 col-lg-7 col-xl-6">
+    <div class="col-12 col-lg-9 col-xl-8">
         <div class="pet-card">
             <div class="pet-card-header border-bottom pb-3">
                 <div>
                     <h2 class="pet-card-title">Expense Details</h2>
-                    <p class="pet-card-subtitle">All fields are validated securely on the server.</p>
+                    <p class="pet-card-subtitle">Save a single expense, or click <strong>Add Another Expense</strong> to log several together.</p>
                 </div>
                 <span class="kpi-icon kpi-icon-blue"><i class="bi bi-plus-circle"></i></span>
             </div>
             <div class="pet-card-body">
-                <form method="POST" action="{{ url_for('expenses.add') }}" novalidate>
+                <form id="multiExpenseForm" method="POST" action="{{ url_for('expenses.add') }}" novalidate>
                     {{ form.hidden_tag() }}
-                    <div class="row g-3">
-                        <div class="col-md-6">
-                            {{ form.amount.label(class="form-label") }}
-                            <div class="input-group has-validation">
-                                <span class="input-group-text bg-light fw-bold">{{ currency_symbol }}</span>
-                                {{ form.amount(class="form-control" + (" is-invalid" if form.amount.errors else ""), placeholder="0.00", step="0.01", min="0.01") }}
-                                {% for error in form.amount.errors %}
+
+                    <!-- Expense #1 (Primary) -->
+                    <div class="p-3 rounded-4 border bg-light-subtle mb-3 expense-entry-row" data-row-index="1">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-1 fw-semibold">
+                                <i class="bi bi-receipt me-1"></i> Expense #1
+                            </span>
+                            <span class="small text-muted">Primary entry</span>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                {{ form.amount.label(class="form-label") }}
+                                <div class="input-group has-validation">
+                                    <span class="input-group-text bg-light fw-bold">{{ currency_symbol }}</span>
+                                    {{ form.amount(class="form-control js-exp-amount" + (" is-invalid" if form.amount.errors else ""), placeholder="0.00", step="0.01", min="0.01") }}
+                                    {% for error in form.amount.errors %}
+                                        <div class="invalid-feedback">{{ error }}</div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                {{ form.category.label(class="form-label") }}
+                                {{ form.category(class="form-select" + (" is-invalid" if form.category.errors else "")) }}
+                                {% for error in form.category.errors %}
+                                    <div class="invalid-feedback">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+                            <div class="col-md-4">
+                                {{ form.transaction_date.label(class="form-label") }}
+                                {{ form.transaction_date(class="form-control js-exp-date" + (" is-invalid" if form.transaction_date.errors else "")) }}
+                                {% for error in form.transaction_date.errors %}
+                                    <div class="invalid-feedback">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+                            <div class="col-12">
+                                {{ form.description.label(class="form-label") }}
+                                {{ form.description(class="form-control" + (" is-invalid" if form.description.errors else ""), placeholder="e.g., Weekly supermarket groceries, Metro pass") }}
+                                {% for error in form.description.errors %}
                                     <div class="invalid-feedback">{{ error }}</div>
                                 {% endfor %}
                             </div>
                         </div>
-                        <div class="col-md-6">
-                            {{ form.transaction_date.label(class="form-label") }}
-                            {{ form.transaction_date(class="form-control" + (" is-invalid" if form.transaction_date.errors else "")) }}
-                            {% for error in form.transaction_date.errors %}
-                                <div class="invalid-feedback">{{ error }}</div>
-                            {% endfor %}
-                        </div>
-                        <div class="col-12">
-                            {{ form.category.label(class="form-label") }}
-                            {{ form.category(class="form-select" + (" is-invalid" if form.category.errors else "")) }}
-                            {% for error in form.category.errors %}
-                                <div class="invalid-feedback">{{ error }}</div>
-                            {% endfor %}
-                        </div>
-                        <div class="col-12">
-                            {{ form.description.label(class="form-label") }}
-                            {{ form.description(class="form-control" + (" is-invalid" if form.description.errors else ""), placeholder="e.g., Weekly supermarket groceries, Metro pass") }}
-                            {% for error in form.description.errors %}
-                                <div class="invalid-feedback">{{ error }}</div>
-                            {% endfor %}
-                        </div>
                     </div>
 
-                    <div class="d-flex flex-wrap justify-content-end gap-2 mt-4 pt-3 border-top">
-                        <a href="{{ url_for('dashboard.index') }}" class="btn btn-light border">Cancel</a>
-                        <button type="submit" class="btn btn-primary px-4 d-inline-flex align-items-center gap-2">
-                            <i class="bi bi-check2-circle"></i> Save Expense
-                        </button>
+                    <!-- Additional Dynamic Expense Rows -->
+                    <div id="extraExpenseRows" class="d-flex flex-column gap-3 mb-3">
+                        {% for row in extra_rows %}
+                        <div class="p-3 rounded-4 border bg-light-subtle expense-entry-row js-extra-row">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-1 fw-semibold js-row-label">
+                                    <i class="bi bi-receipt me-1"></i> Expense #{{ loop.index + 1 }}
+                                </span>
+                                <button type="button" class="btn btn-sm btn-outline-danger js-remove-row" title="Remove this expense">
+                                    <i class="bi bi-trash3 me-1"></i> Remove
+                                </button>
+                            </div>
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label class="form-label">Amount</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text bg-light fw-bold">{{ currency_symbol }}</span>
+                                        <input type="number" name="extra_amount" class="form-control js-exp-amount" value="{{ row.amount }}" placeholder="0.00" step="0.01" min="0.01" required>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label">Category</label>
+                                    <select name="extra_category" class="form-select">
+                                        {% for cat in categories %}
+                                            <option value="{{ cat }}" {% if row.category == cat %}selected{% endif %}>{{ cat }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label">Date</label>
+                                    <input type="date" name="extra_date" class="form-control js-exp-date" value="{{ row.transaction_date }}" required>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label">Description</label>
+                                    <input type="text" name="extra_description" class="form-control" value="{{ row.description }}" maxlength="255" placeholder="e.g., Coffee, bus fare, movie ticket" required>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    <!-- Add Another Expense Button -->
+                    <button type="button" id="addAnotherExpenseBtn" class="btn btn-outline-primary w-100 py-2 fw-semibold border-dashed d-flex align-items-center justify-content-center gap-2 mb-3" style="border-style: dashed; border-width: 2px;">
+                        <i class="bi bi-plus-circle-dotted fs-5"></i>
+                        <span>Add Another Expense</span>
+                    </button>
+
+                    <!-- Footer Summary & Submit -->
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-4 pt-3 border-top">
+                        <div class="d-flex align-items-center gap-3 small">
+                            <span class="px-3 py-2 rounded-pill bg-primary-subtle text-primary fw-semibold">
+                                <span id="batchCountLabel">1 expense</span>
+                            </span>
+                            <span class="fw-bold amount-cell fs-6">
+                                Total: <span id="batchTotalLabel">{{ currency_symbol }}0.00</span>
+                            </span>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <a href="{{ url_for('dashboard.index') }}" class="btn btn-light border">Cancel</a>
+                            <button type="submit" id="saveExpensesBtn" class="btn btn-primary px-4 d-inline-flex align-items-center gap-2">
+                                <i class="bi bi-check2-circle"></i>
+                                <span id="saveExpensesBtnLabel">Save Expense</span>
+                            </button>
+                        </div>
                     </div>
                 </form>
             </div>
         </div>
     </div>
 </div>
+
+<!-- Template for dynamically appended expense rows -->
+<template id="extraExpenseRowTemplate">
+    <div class="p-3 rounded-4 border bg-light-subtle expense-entry-row js-extra-row">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-1 fw-semibold js-row-label">
+                <i class="bi bi-receipt me-1"></i> Expense #2
+            </span>
+            <button type="button" class="btn btn-sm btn-outline-danger js-remove-row" title="Remove this expense">
+                <i class="bi bi-trash3 me-1"></i> Remove
+            </button>
+        </div>
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label">Amount</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-light fw-bold">{{ currency_symbol }}</span>
+                    <input type="number" name="extra_amount" class="form-control js-exp-amount" placeholder="0.00" step="0.01" min="0.01" required>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Category</label>
+                <select name="extra_category" class="form-select">
+                    {% for cat in categories %}
+                        <option value="{{ cat }}">{{ cat }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Date</label>
+                <input type="date" name="extra_date" class="form-control js-exp-date" required>
+            </div>
+            <div class="col-12">
+                <label class="form-label">Description</label>
+                <input type="text" name="extra_description" class="form-control" maxlength="255" placeholder="e.g., Coffee, bus fare, movie ticket" required>
+            </div>
+        </div>
+    </div>
+</template>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const form = document.getElementById("multiExpenseForm");
+    const container = document.getElementById("extraExpenseRows");
+    const addBtn = document.getElementById("addAnotherExpenseBtn");
+    const tpl = document.getElementById("extraExpenseRowTemplate");
+    const countLabel = document.getElementById("batchCountLabel");
+    const totalLabel = document.getElementById("batchTotalLabel");
+    const submitLabel = document.getElementById("saveExpensesBtnLabel");
+    const currency = {{ currency_symbol|tojson }};
+    const MAX_EXTRA_ROWS = 24;
+
+    if (!form || !container || !addBtn || !tpl) return;
+
+    const refreshSummary = () => {
+        const extraRows = container.querySelectorAll(".js-extra-row");
+        extraRows.forEach((row, idx) => {
+            const badge = row.querySelector(".js-row-label");
+            if (badge) badge.innerHTML = `<i class="bi bi-receipt me-1"></i> Expense #${idx + 2}`;
+        });
+
+        const totalCount = 1 + extraRows.length;
+        if (countLabel) countLabel.textContent = `${totalCount} expense${totalCount === 1 ? "" : "s"}`;
+        if (submitLabel) submitLabel.textContent = totalCount === 1 ? "Save Expense" : `Save ${totalCount} Expenses`;
+
+        let sum = 0;
+        form.querySelectorAll(".js-exp-amount").forEach((inp) => {
+            const v = parseFloat(inp.value);
+            if (!Number.isNaN(v) && v > 0) sum += v;
+        });
+        if (totalLabel) {
+            totalLabel.textContent = `${currency}${sum.toLocaleString(undefined, {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+            })}`;
+        }
+
+        addBtn.disabled = extraRows.length >= MAX_EXTRA_ROWS;
+    };
+
+    addBtn.addEventListener("click", () => {
+        const extraRows = container.querySelectorAll(".js-extra-row");
+        if (extraRows.length >= MAX_EXTRA_ROWS) return;
+
+        // Default new row's date to the last entered date for convenience
+        const allDates = form.querySelectorAll(".js-exp-date");
+        const lastDate = allDates.length ? allDates[allDates.length - 1].value : "";
+
+        const fragment = tpl.content.cloneNode(true);
+        const newRow = fragment.querySelector(".js-extra-row");
+        const dateInput = newRow.querySelector(".js-exp-date");
+        if (dateInput && lastDate) dateInput.value = lastDate;
+
+        container.appendChild(fragment);
+        refreshSummary();
+
+        const addedAmt = container.lastElementChild?.querySelector(".js-exp-amount");
+        if (addedAmt) addedAmt.focus();
+    });
+
+    container.addEventListener("click", (e) => {
+        const removeBtn = e.target.closest(".js-remove-row");
+        if (!removeBtn) return;
+        const row = removeBtn.closest(".js-extra-row");
+        if (row) {
+            row.remove();
+            refreshSummary();
+        }
+    });
+
+    form.addEventListener("input", (e) => {
+        if (e.target.classList.contains("js-exp-amount")) {
+            refreshSummary();
+        }
+    });
+
+    refreshSummary();
+});
+</script>
 {% endblock %}
