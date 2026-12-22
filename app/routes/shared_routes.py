@@ -188,10 +188,7 @@ def add_member(group_id):
         email=email or None,
         user_id=linked_user_id,
     )
-    if linked_user_id:
-        flash(f"Added {display_name} and linked their registered account!", "success")
-    else:
-        flash(f"Added {display_name} to the group!", "success")
+    flash(f"Added {display_name} to the group.", "success")
     return redirect(url_for("shared.detail", group_id=group_id))
 
 

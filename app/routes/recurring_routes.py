@@ -55,8 +55,10 @@ def _build_recurring_context(user_id, form):
         bill = dict(row)
         due_date = _to_date(bill["next_due_date"])
         is_active = bool(bill.get("is_active", True))
+        is_overdue = is_active and due_date < today
         is_due = is_active and due_date <= today
         bill["is_active"] = is_active
+        bill["is_overdue"] = is_overdue
         bill["is_due"] = is_due
         bill["next_due_date"] = due_date
         bill["monthly_equivalent"] = round(

@@ -1,6 +1,5 @@
 """Authentication routes: register, login, logout, forgot & reset password."""
 
-from urllib.parse import urlparse
 from flask import (
     Blueprint,
     current_app,
@@ -12,7 +11,7 @@ from flask import (
     url_for,
 )
 from app import mail
-from app.decorators import guest_only
+from app.decorators import guest_only, is_safe_redirect_target
 from app.forms.auth_forms import (
     ForgotPasswordForm,
     LoginForm,
@@ -25,11 +24,8 @@ auth_bp = Blueprint("auth", __name__)
 
 
 def _is_safe_redirect_target(target):
-    """Ensure next redirect URL stays strictly on the same origin."""
-    if not target:
-        return False
-    parsed = urlparse(target)
-    return not parsed.scheme and not parsed.netloc and target.startswith("/") and not target.startswith("//")
+    """Delegate redirect safety check to shared decorator helper."""
+    return is_safe_redirect_target(target)
 
 
 @auth_bp.route("/register", methods=["GET", "POST"])

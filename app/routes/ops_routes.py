@@ -73,12 +73,38 @@ def health_ready():
     )
 
 
+_DB_CACHE = {"ts": 0.0, "up": 0}
+_DB_CACHE_TTL_SEC = 5.0
+
+
+def _cached_db_up(app):
+    now = time.monotonic()
+    with _METRICS_LOCK:
+        if now - _DB_CACHE["ts"] < _DB_CACHE_TTL_SEC:
+            return _DB_CACHE["up"]
+    db_up = 1 if db_module.check_db_connection(app) else 0
+    with _METRICS_LOCK:
+        _DB_CACHE["ts"] = now
+        _DB_CACHE["up"] = db_up
+    return db_up
+
+
 @ops_bp.route("/metrics")
 def metrics():
     """Expose application uptime, DB status, and HTTP counters in Prometheus format."""
+    expected_token = current_app.config.get("METRICS_TOKEN")
+    if expected_token:
+        import hmac
+        from flask import request as req
+
+        auth_header = req.headers.get("Authorization", "")
+        supplied = auth_header.removeprefix("Bearer ").strip()
+        if not hmac.compare_digest(supplied, expected_token):
+            return Response("Unauthorized\n", status=401, mimetype="text/plain")
+
     uptime_seconds = round(max(time.monotonic() - _START_TIME, 0.0), 3)
-    db_up = 1 if db_module.check_db_connection(current_app) else 0
-    app_version = _escape_prom_label(current_app.config.get("APP_VERSION", "2.0.0"))
+    db_up = _cached_db_up(current_app)
+    app_version = _escape_prom_label(current_app.config.get("APP_VERSION", "3.0.0"))
 
     with _METRICS_LOCK:
         total_requests = _TOTAL_REQUESTS
