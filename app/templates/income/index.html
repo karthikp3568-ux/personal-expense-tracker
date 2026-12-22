@@ -6,10 +6,10 @@
 {% block content %}
 {% set s = summary if summary is defined and summary else {} %}
 {% set income_items = incomes if incomes is defined and incomes else (entries if entries is defined and entries else (records if records is defined and records else [])) %}
-{% set month_income = s.get('month_income', s.get('total_income', 0)) if s is mapping else (s.month_income if s.month_income is defined else 0) %}
-{% set month_expenses = s.get('month_expenses', s.get('total_expenses', 0)) if s is mapping else (s.month_expenses if s.month_expenses is defined else 0) %}
-{% set net_cash_flow = s.get('net_cash_flow', month_income - month_expenses) if s is mapping else (s.net_cash_flow if s.net_cash_flow is defined else (month_income - month_expenses)) %}
-{% set savings_rate = s.get('savings_rate', ((net_cash_flow / month_income * 100) if month_income else 0)) if s is mapping else (s.savings_rate if s.savings_rate is defined else 0) %}
+{% set month_income = s.get('month_income', s.get('total_income', 0)) if s is mapping else 0 %}
+{% set month_expenses = s.get('month_expense', s.get('month_expenses', s.get('total_expenses', 0))) if s is mapping else 0 %}
+{% set net_cash_flow = s.get('net_savings', s.get('net_cash_flow', month_income - month_expenses)) if s is mapping else (month_income - month_expenses) %}
+{% set savings_rate = s.get('savings_rate', ((net_cash_flow / month_income * 100) if month_income else 0)) if s is mapping else 0 %}
 
 <!-- Summary KPI Strip -->
 <div class="row g-3 g-lg-4 mb-4">

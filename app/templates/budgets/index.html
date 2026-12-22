@@ -4,12 +4,12 @@
 {% block page_subheading %}Set monthly spending limits, monitor burn rate, and stay ahead of overruns{% endblock %}
 
 {% block content %}
-{% set budget_list = budgets if budgets is defined and budgets else [] %}
+{% set budget_list = statuses if statuses is defined and statuses else (budgets if budgets is defined and budgets else []) %}
 {% set s = summary if summary is defined and summary else {} %}
-{% set total_cap = s.get('total_limit', s.get('overall_cap', 0)) if s is mapping else (s.total_limit if s.total_limit is defined else 0) %}
-{% set total_spent = s.get('total_spent', s.get('spent_this_month', 0)) if s is mapping else (s.total_spent if s.total_spent is defined else 0) %}
-{% set total_remaining = s.get('total_remaining', s.get('remaining', total_cap - total_spent)) if s is mapping else (s.total_remaining if s.total_remaining is defined else 0) %}
-{% set active_alerts = s.get('active_alerts', s.get('alert_count', 0)) if s is mapping else (s.active_alerts if s.active_alerts is defined else 0) %}
+{% set total_cap = s.get('overall_limit', s.get('total_limit', s.get('overall_cap', 0))) if s is mapping else 0 %}
+{% set total_spent = s.get('overall_spent', s.get('total_spent', s.get('spent_this_month', 0))) if s is mapping else 0 %}
+{% set total_remaining = s.get('remaining', s.get('total_remaining', total_cap - total_spent)) if s is mapping else 0 %}
+{% set active_alerts = s.get('alert_count', s.get('active_alerts', 0)) if s is mapping else 0 %}
 
 <!-- Summary KPI Strip -->
 <div class="row g-3 g-lg-4 mb-4">

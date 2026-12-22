@@ -1,38 +1,31 @@
-# Personal Expense Tracker — DevOps Mini Project
+# Personal Expense Tracker: Design and Deployment Using Docker and GitHub Actions CI/CD Pipeline
 
-A full-stack, multi-user **Personal Expense Tracker** web application built with **Python (Flask)**, **MySQL 8.0 (`InnoDB`)**, **Bootstrap 5**, **Chart.js**, **Docker & Docker Compose**, and **GitHub Actions CI/CD**.
+A production-style, full-stack, multi-user **Personal Expense Tracker (v2.0 — FinPulse Suite)** built with **Python (Flask)**, **MySQL 8.0 (`InnoDB`)**, **Bootstrap 5**, **Chart.js**, **Docker & Docker Compose**, **Prometheus + Grafana**, and **GitHub Actions CI/CD**.
 
 ---
 
-## Features
+## Core & v2.0 FinPulse Features
 
-- **User Authentication & Security**
-  - Registration with duplicate email/username checks, password strength rules, and salted password hashing (`Werkzeug`).
-  - Session-hardened login/logout (`HttpOnly`, `SameSite=Lax`, session rotation, CSRF-protected forms).
-  - Forgot password & password reset using cryptographically signed, time-limited tokens (`itsdangerous` + `Flask-Mail`).
-  - Protected routes (`@login_required`) and strict per-user data isolation (IDOR prevention).
-- **Financial Dashboard**
-  - Live MySQL-calculated KPIs: current month spend, current year spend, total transaction count, and highest spending category.
-  - Recent transactions table with quick edit/delete actions.
-  - Monthly overview bar chart and current-month category breakdown doughnut chart.
-- **Expense Management (CRUD)**
-  - Add expenses with server-side validation across 9 approved categories (`Miscellaneous`, `Food`, `Transportation`, `Groceries`, `Clothing`, `Household`, `Rent`, `Bills and Taxes`, `Vacations`).
-  - Transaction history with **month**, **year**, **category** filters, **description search**, **sort by date/amount**, **filtered totals**, **record counts**, and **pagination**.
-  - Ownership-verified editing and modal-confirmed deletion.
-- **Interactive Expense Analytics**
-  - Five live Chart.js charts backed by `/analytics/api/summary`:
-    1. Category-wise pie chart
-    2. Monthly expense bar chart
-    3. Current year vs previous year comparison chart
-    4. Daily expense line chart
-    5. Category-wise spending comparison (year-over-year)
-- **User Profile**
-  - Account information, lifetime transaction statistics, password change, and safe logout.
-- **DevOps & Automation**
-  - Modular Flask architecture + standalone `database/schema.sql`.
-  - Dockerized Flask (`Gunicorn`, non-root user) + MySQL 8.0 with persistent volume, health check, startup retry logic, and internal bridge network.
-  - Automated `pytest` test suite & `flake8` linting.
-  - GitHub Actions CI/CD pipeline (`.github/workflows/ci.yml`).
+### Expense Tracking & Authentication
+- **User Authentication & Security:** Registration (duplicate email/username checks, password rules, `Werkzeug` salted hashing), hardened sessions (`HttpOnly`, `SameSite=Lax`, session rotation, CSRF protection), timed password reset tokens (`itsdangerous` + `Flask-Mail`), and strict `user_id` ownership isolation across all routes (IDOR prevention).
+- **Financial Dashboard:** Live KPI cards (monthly spend, yearly spend, total transactions, top category), recent transactions table, monthly overview bar chart, and category breakdown doughnut chart.
+- **Expense Management (CRUD):** Validated expenses across 9 categories, full history with month/year/category filters, description search, safe allow-listed sorting, filtered totals, and pagination.
+- **Interactive Expense Analytics:** 5 live Chart.js visualizations powered by `/analytics/api/summary` (category pie, monthly bar, year-over-year comparison, daily line, category comparison).
+
+### v2.0 FinPulse Fintech Suite
+- **Smart Budgets (`/budgets`):** Per-category & overall monthly caps with animated progress bars (`healthy` / `warning` / `exceeded`), month-end run-rate projection, and safe daily allowance.
+- **Income & Net Cash Flow (`/income`):** Track income streams (`Salary`, `Freelance`, `Investment`, `Gift`, `Refund`, `Other`), compute **Net Balance** and **Savings Rate (%)**, and visualize monthly cashflow.
+- **Recurring Bills Scheduler (`/recurring`):** Manage `daily`/`weekly`/`monthly`/`yearly` bills with due/overdue alerts, pause/resume toggles, safe month-end/leap-year date clamping, and one-click **Process Due Bills** creating real expense transactions.
+- **Savings Goals (`/goals`):** Goal cards with progress bars, remaining amounts, months left, required monthly savings, inline contributions, and milestone badges.
+- **AI Financial Intelligence (`/insights` & `/insights/api/intelligence`):** Pure-Python statistical engine computing **Financial Health Score (0–100)**, **month-end spend forecast**, **anomaly detection (z-score / IQR)**, **category momentum alerts**, and **actionable recommendations**.
+- **Data Portability & Statements:** Filtered **CSV Export** (formula-injection sanitized), **JSON Backup**, validated **CSV Bulk Import** (`/expenses/import`), and **A4 Printable Monthly Statement** (`/expenses/report`).
+- **Futuristic UI & UX:** Optional **Cyber-Slate Dark Mode** toggle (flash-free persistence in `localStorage`), global **`Ctrl+K` Command Palette**, glassmorphism surfaces, animated counters, and mobile drawer sidebar.
+- **Security & Activity Audit Timeline:** Live account event log displayed on `/profile` (`audit_logs` table).
+
+### DevOps, CI/CD & Observability
+- **Docker & Compose:** Hardened non-root `python:3.12-slim` + **Gunicorn** image orchestrated with **MySQL 8.0**, persistent `mysql_data` volume, `expense_net` bridge network, health checks, and startup retry loop.
+- **Observability Stack:** `/health/live`, `/health/ready`, Prometheus `/metrics` endpoint, plus optional **Prometheus (`:9090`) + Grafana (`:3000`)** overlay via `docker-compose.monitoring.yml`.
+- **GitHub Actions CI/CD:** Chained [`ci.yml`](.github/workflows/ci.yml) (`flake8` → real `mysql:8.0` service → `pytest` w/ JUnit & coverage → Docker build + `/health` smoke check → GHCR publish) and [`cd.yml`](.github/workflows/cd.yml) (Render Blueprint hook or SSH Docker Compose via GitHub Secrets).
 
 ---
 
@@ -41,176 +34,105 @@ A full-stack, multi-user **Personal Expense Tracker** web application built with
 ```text
 .
 ├── app/
-│   ├── __init__.py              # Flask application factory, extensions, /health, error handlers
-│   ├── constants.py             # Categories, icons, palette, safe SQL sort allow-list
+│   ├── __init__.py              # App factory, 12 Blueprints (43 routes), security headers, metrics
+│   ├── constants.py             # Categories, income sources, goal icons, colors, sort allow-list
 │   ├── db.py                    # PyMySQL connection manager, parameterized helpers, startup retry
-│   ├── decorators.py            # @login_required & @guest_only decorators
-│   ├── models/                  # Parameterized SQL repositories (users, transactions)
-│   ├── services/                # Auth, expense CRUD, dashboard & analytics services
-│   ├── forms/                   # Flask-WTF validation forms
-│   ├── routes/                  # Modular Flask Blueprints
-│   ├── templates/               # Responsive Jinja2 + Bootstrap 5 templates
-│   └── static/                  # Custom CSS, Chart.js scripts, brand SVG logo
-├── database/
-│   └── schema.sql               # MySQL 8 InnoDB schema, constraints & indexes
-├── tests/                       # Automated pytest suite (auth, CRUD, analytics, security)
+│   ├── decorators.py            # @login_required & @guest_only guards
+│   ├── models/                  # Parameterized SQL repositories (7 MySQL tables)
+│   ├── services/                # Auth, expense, analytics, intelligence (AI) & export/import
+│   ├── forms/                   # Flask-WTF validation forms (core + fintech)
+│   ├── routes/                  # 12 modular Flask Blueprints (incl. /metrics & /api/v2/overview)
+│   ├── templates/               # Responsive Jinja2 + Bootstrap 5.3 views (incl. print report)
+│   └── static/                  # Cyber-Slate CSS, futuristic.js (Ctrl+K), Chart.js scripts, SVG logo
+├── database/schema.sql          # MySQL 8.0 InnoDB schema (7 normalized tables)
+├── monitoring/prometheus.yml    # Prometheus scrape config targeting web:5000/metrics
+├── scripts/
+│   ├── verify_docker.ps1        # PowerShell Docker Compose + DB + persistence checker
+│   └── run_local_preview.py     # Zero-setup local SQLite preview launcher (demo/Demo1234)
+├── tests/                       # 30 automated pytest checks (auth, CRUD, v2.0, IDOR, metrics)
 ├── docs/
-│   ├── diagrams/                # 12 Mermaid technical architecture diagrams
-│   └── report/                  # Complete academic mini-project report
-├── .github/workflows/ci.yml     # GitHub Actions CI/CD pipeline
-├── Dockerfile                   # Non-root Python 3.12-slim + Gunicorn image
+│   ├── DEVOPS_GUIDE.md          # Windows/VS Code/PowerShell Git, Docker, CI failure demo & CD guide
+│   ├── V2_ARCHITECTURE.md       # FinPulse v2.0 architecture & API summary
+│   ├── diagrams/diagrams.md     # 13 Mermaid architecture & CI/CD diagrams
+│   └── report/                  # Complete Academic Report + live captured screenshots
+├── .github/workflows/           # ci.yml (CI) & cd.yml (CD)
+├── Dockerfile                   # Non-root Python 3.12-slim + Gunicorn
 ├── docker-compose.yml           # MySQL 8.0 + Flask orchestration
-├── .env.example                 # Safe environment variable template
-├── .flake8                      # Linting rules
-├── config.py                    # Environment-driven configuration classes
-├── requirements.txt             # Runtime Python dependencies
-├── requirements-dev.txt         # Dev/testing Python dependencies
-└── run.py                       # Application entry point
+├── docker-compose.monitoring.yml# Optional Prometheus + Grafana stack
+├── render.yaml                  # Render Docker hosting blueprint
+├── config.py                    # Environment-driven Dev / Test / Prod configs
+├── requirements.txt             # Runtime dependencies
+├── requirements-dev.txt         # Dev & CI dependencies
+└── run.py                       # Production/local MySQL entry point
 ```
 
 ---
 
-## Quick Start with Docker Compose (Recommended)
+## Quick Start
 
-### Prerequisites
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) running on Windows / macOS / Linux.
-
-### Steps (Windows PowerShell)
+### Option 1: Docker Compose (Recommended — Real MySQL 8.0)
 
 ```powershell
-# 1. Copy the environment template
 Copy-Item .env.example .env
+notepad .env   # Set strong SECRET_KEY, DB_PASSWORD, MYSQL_ROOT_PASSWORD
 
-# 2. Edit .env and set strong values for SECRET_KEY, DB_PASSWORD, and MYSQL_ROOT_PASSWORD
-notepad .env
-
-# 3. Build and start MySQL 8 + Flask application
+# App + MySQL 8.0
 docker compose up --build -d
 
-# 4. Check container health status
-docker compose ps
+# App + MySQL 8.0 + Prometheus (:9090) + Grafana (:3000)
+docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up --build -d
 
-# 5. View application logs
-docker compose logs -f web
+# Automated verification script (health, DB tables, volume persistence)
+.\scripts\verify_docker.ps1 -VerifyPersistence
 ```
 
-Open your browser at:
-- Application: `http://localhost:5000`
-- Health check: `http://localhost:5000/health`
+### Option 2: Zero-Setup Local Preview (No Docker/MySQL Config Needed)
 
-To stop containers while **preserving database data**:
 ```powershell
-docker compose down
+.\.venv\Scripts\python.exe scripts\run_local_preview.py
 ```
 
-Data is stored inside the named Docker volume `mysql_data` and persists across restarts.
+Open `http://127.0.0.1:5000` and sign in with `demo` / `Demo1234` (persistent `local_preview.db` pre-seeded with realistic expenses, budgets, income, recurring bills, goals, and anomaly data).
 
-> **Warning:** Only run `docker compose down -v` if you intentionally want to wipe all database records.
-
----
-
-## Local Development Setup (Windows PowerShell + VS Code)
+### Option 3: Local Development Against MySQL 8.0
 
 ```powershell
-# 1. Create and activate a virtual environment
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-
-# 2. Install development dependencies
 pip install -r requirements-dev.txt
-
-# 3. Configure environment variables
-Copy-Item .env.example .env
-# Update DB_HOST=127.0.0.1 and match your local/Docker MySQL credentials
-
-# 4. Initialize MySQL schema (if using a standalone MySQL 8 server)
+Copy-Item .env.example .env   # Set DB_HOST=127.0.0.1 and your MySQL credentials
 mysql -u root -p < database/schema.sql
-
-# 5. Run the Flask development server
 python run.py
 ```
 
 ---
 
-## Environment Variables
+## Testing & Code Quality
 
-See `.env.example` for the complete list. Key variables:
-
-| Variable | Description | Default |
-| --- | --- | --- |
-| `FLASK_ENV` | `development`, `testing`, or `production` | `development` |
-| `SECRET_KEY` | Random secret used for session signing & CSRF tokens | *(required)* |
-| `CURRENCY_SYMBOL` | Currency prefix shown in UI and charts | `₹` |
-| `DB_HOST` / `DB_PORT` | MySQL host (`db` in Docker, `127.0.0.1` locally) | `db` / `3306` |
-| `DB_NAME` / `DB_USER` / `DB_PASSWORD` | Application database credentials | `personal_expense_tracker` |
-| `MAIL_SERVER` / `MAIL_PORT` / `MAIL_USE_TLS` | SMTP configuration for password reset emails | `smtp.gmail.com` / `587` |
-| `MAIL_SUPPRESS_SEND` | Suppress SMTP sends during local development | `true` |
-
----
-
-## Code Quality & Automated Testing
-
-### Linting
 ```powershell
+# Linting
 .\.venv\Scripts\flake8.exe app config.py run.py tests
-```
 
-### Running Tests Against Real MySQL 8
-Set `TEST_DB_*` environment variables pointing to a running MySQL 8 test database initialized with `database/schema.sql`, then run:
-```powershell
+# Automated tests against real MySQL 8.0 (used in GitHub Actions CI)
 .\.venv\Scripts\pytest.exe -v --cov=app --cov-report=term-missing
-```
 
-### Offline Test Harness (No Local MySQL / Docker Daemon Required)
-For quick local verification when MySQL is unavailable, `tests/conftest.py` provides an explicit opt-in SQLite backend strictly inside the test harness (the application code itself remains 100% MySQL):
-```powershell
+# Offline test harness (no local MySQL required)
 $env:TEST_DB_BACKEND="sqlite"
 .\.venv\Scripts\pytest.exe -v --cov=app --cov-report=term-missing
 ```
 
 ---
 
-## Git & GitHub Workflow
-
-```powershell
-# Check status and stage changes
-git status
-git add .
-
-# Commit with descriptive conventional messages
-git commit -m "feat: add interactive analytics charts and API"
-
-# Push to GitHub to trigger the CI/CD pipeline
-git remote add origin https://github.com/<your-username>/<your-repo>.git
-git push -u origin main
-```
-
----
-
 ## CI/CD Pipeline (GitHub Actions)
-
-### Continuous Integration — `.github/workflows/ci.yml`
-Runs automatically on pushes and pull requests (`main`, `master`, `develop`, and `demo/**`):
 
 ```text
 Developer -> Git Push -> GitHub Repo -> GitHub Actions -> Build (deps + flake8) -> Automated Testing (Pytest + MySQL 8) -> Docker Image Build (/health smoke + GHCR) -> CD Deployment
 ```
 
-1. **Checkout & Python 3.12 Setup** with pip dependency caching.
-2. **Code Quality Checks** via `flake8`.
-3. **Real MySQL 8.0 Service Container** initialized from `database/schema.sql`.
-4. **Automated Tests** via `pytest` with coverage XML and JUnit report artifact (`pytest-reports`).
-5. **Application Validation** verifying app factory & route registration.
-6. **Docker Build & Smoke Test** validating `docker-compose.yml`, building the image, and probing `/health`.
-7. **Conditional Image Publishing** to **GitHub Container Registry (GHCR)** on pushes to `main`.
+- **[`.github/workflows/ci.yml`](.github/workflows/ci.yml):** Linting, MySQL 8.0 service container, pytest with JUnit/coverage artifact upload, Docker build + `/health` smoke check, conditional GHCR push on `main`.
+- **[`.github/workflows/cd.yml`](.github/workflows/cd.yml):** Triggered via `workflow_run` **only after CI passes on `main`**. Deploys via `RENDER_DEPLOY_HOOK_URL` (Render) or SSH Docker Compose secrets, or logs a safe dry-run notice if unconfigured.
 
-### Continuous Deployment — `.github/workflows/cd.yml`
-Triggered automatically via `workflow_run` **only after CI succeeds on `main`** (never deploys failing code):
-- **Option A (Render Blueprint — `render.yaml`):** Set `RENDER_DEPLOY_HOOK_URL` in GitHub Secrets.
-- **Option B (VPS / SSH Docker Compose):** Set `DEPLOY_HOST`, `DEPLOY_USER`, and `DEPLOY_SSH_KEY` in GitHub Secrets.
-- Safely logs a dry-run notice if no hosting secrets are configured yet (does not fabricate deployments).
-
-See **[`docs/DEVOPS_GUIDE.md`](docs/DEVOPS_GUIDE.md)** for step-by-step Windows/PowerShell instructions covering Git branching, Docker persistence testing (`scripts/verify_docker.ps1`), failing CI demos, CD setup, and report screenshot capture.
+See **[`docs/DEVOPS_GUIDE.md`](docs/DEVOPS_GUIDE.md)** for full Windows/PowerShell walkthroughs including branch workflows, proving database persistence, and running a genuine **failed CI demo**.
 
 ---
 

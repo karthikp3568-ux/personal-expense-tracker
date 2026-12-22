@@ -20,6 +20,16 @@ from app.models import (
 )
 
 
+def _cur():
+    """Return configured currency symbol from Flask app config, defaulting to INR."""
+    try:
+        from flask import current_app, has_app_context
+
+        return current_app.config.get("CURRENCY_SYMBOL", "₹") if has_app_context() else "₹"
+    except Exception:
+        return "₹"
+
+
 def _as_date(value):
     """Normalize a date object or ISO YYYY-MM-DD string to datetime.date."""
     if isinstance(value, date):
@@ -342,7 +352,7 @@ def _detect_anomalies(user_id, today):
         scope_label = cat if cat in cat_stats else "overall"
         ratio = round(amt / mean, 1) if mean > 0 else 0.0
         reason = (
-            f"{ratio}x your {scope_label} average of ${mean:,.2f} "
+            f"{ratio}x your {scope_label} average of {_cur()}{mean:,.2f} "
             f"(z-score {z_score:.1f})."
         )
         tx_date = _as_date(row["transaction_date"])
@@ -473,10 +483,10 @@ def _build_recommendations(
         over_amt = abs(worst["remaining"])
         tips.append(
             {
-                "title": f"{label} exceeded by ${over_amt:,.2f}",
+                "title": f"{label} exceeded by {_cur()}{over_amt:,.2f}",
                 "message": (
                     f"You have used {worst['percent_used']:.1f}% of your "
-                    f"${worst['monthly_limit']:,.2f} monthly cap. Pause discretionary "
+                    f"{_cur()}{worst['monthly_limit']:,.2f} monthly cap. Pause discretionary "
                     f"spend in this area for the rest of the month."
                 ),
                 "severity": "danger",
@@ -490,8 +500,8 @@ def _build_recommendations(
             {
                 "title": f"{label} nearing limit ({watch['percent_used']:.0f}%)",
                 "message": (
-                    f"You have ${watch['remaining']:,.2f} left. Keep spending under "
-                    f"${watch['daily_safe_allowance']:,.2f}/day to stay within cap."
+                    f"You have {_cur()}{watch['remaining']:,.2f} left. Keep spending under "
+                    f"{_cur()}{watch['daily_safe_allowance']:,.2f}/day to stay within cap."
                 ),
                 "severity": "warning",
                 "icon": "bi-speedometer2",
@@ -507,9 +517,9 @@ def _build_recommendations(
                 {
                     "title": f"Boost savings rate from {sr:.1f}% toward 20%",
                     "message": (
-                        f"Saving an extra ${gap:,.2f} this month would reach a 20% "
-                        f"savings rate (${target_save:,.2f} on "
-                        f"${cashflow['current_income']:,.2f} income)."
+                        f"Saving an extra {_cur()}{gap:,.2f} this month would reach a 20% "
+                        f"savings rate ({_cur()}{target_save:,.2f} on "
+                        f"{_cur()}{cashflow['current_income']:,.2f} income)."
                     ),
                     "severity": "warning",
                     "icon": "bi-piggy-bank",
@@ -520,7 +530,7 @@ def _build_recommendations(
                 {
                     "title": f"Strong {sr:.1f}% savings rate this month",
                     "message": (
-                        f"You are on track to retain ${cashflow['net_savings']:,.2f} "
+                        f"You are on track to retain {_cur()}{cashflow['net_savings']:,.2f} "
                         f"net cashflow. Consider allocating a portion toward an active goal."
                     ),
                     "severity": "success",
@@ -535,8 +545,8 @@ def _build_recommendations(
                 "title": f"Projected spend is {forecast['trend_pct']:.1f}% above norm",
                 "message": (
                     f"Your blended month-end forecast is "
-                    f"${forecast['blended_forecast']:,.2f} versus a 3-month weighted "
-                    f"average of ${forecast['weighted_avg_3m']:,.2f} (+${delta:,.2f})."
+                    f"{_cur()}{forecast['blended_forecast']:,.2f} versus a 3-month weighted "
+                    f"average of {_cur()}{forecast['weighted_avg_3m']:,.2f} (+{_cur()}{delta:,.2f})."
                 ),
                 "severity": "warning",
                 "icon": "bi-activity",
@@ -549,7 +559,7 @@ def _build_recommendations(
         prefix = f"{overdue_count} overdue and " if overdue_count else ""
         tips.append(
             {
-                "title": f"${total_due:,.2f} in upcoming recurring bills",
+                "title": f"{_cur()}{total_due:,.2f} in upcoming recurring bills",
                 "message": (
                     f"You have {prefix}{len(upcoming_bills)} active recurring bill(s) "
                     f"due within 14 days. Reserve funds so cashflow stays predictable."
@@ -563,10 +573,10 @@ def _build_recommendations(
         top = anomalies[0]
         tips.append(
             {
-                "title": f"Review unusual ${top['amount']:,.2f} {top['category']} charge",
+                "title": f"Review unusual {_cur()}{top['amount']:,.2f} {top['category']} charge",
                 "message": (
                     f"'{top['description']}' on {top['transaction_date']} is higher "
-                    f"than your typical ${top['category_avg']:,.2f} average."
+                    f"than your typical {_cur()}{top['category_avg']:,.2f} average."
                 ),
                 "severity": "warning",
                 "icon": "bi-search",
@@ -580,8 +590,8 @@ def _build_recommendations(
             {
                 "title": f"{top_up['category']} spending is up {top_up['delta_pct']:.0f}%",
                 "message": (
-                    f"Current spend is ${top_up['current']:,.2f} compared to your "
-                    f"${top_up['avg_3m']:,.2f} 3-month average."
+                    f"Current spend is {_cur()}{top_up['current']:,.2f} compared to your "
+                    f"{_cur()}{top_up['avg_3m']:,.2f} 3-month average."
                 ),
                 "severity": "info",
                 "icon": "bi-arrow-up-right-circle",

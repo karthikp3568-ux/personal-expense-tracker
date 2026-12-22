@@ -161,3 +161,152 @@ def test_profile_renders_audit_timeline(client, register_and_login):
     assert prof.status_code == 200
     assert b"Security &amp; Activity Audit Timeline" in prof.data
     assert b"budget.saved" in prof.data
+
+
+def test_budget_exceeded_status_and_delete(app, client, register_and_login, add_expense_record):
+    from app.models import budget_model, user_model
+
+    register_and_login()
+    add_expense_record("1500.00", "Food", "Large dinner", date.today())
+    client.post(
+        "/budgets",
+        data={"category": "Food", "monthly_limit": "1000.00", "alert_threshold": "80"},
+    )
+    page = client.get("/budgets")
+    assert page.status_code == 200
+    low = page.data.lower()
+    assert b"exceeded" in low or b"over budget" in low or b"150" in low
+
+    with app.app_context():
+        uid = user_model.get_user_by_username("alice")["id"]
+        bid = budget_model.list_budgets(uid)[0]["id"]
+
+    del_resp = client.post(f"/budgets/{bid}/delete", follow_redirects=True)
+    assert del_resp.status_code == 200
+    with app.app_context():
+        assert budget_model.get_budget_by_id(bid, uid) is None
+
+
+def test_goal_contribution_and_completion(app, client, register_and_login):
+    from app.models import goal_model, user_model
+
+    register_and_login()
+    client.post(
+        "/goals",
+        data={
+            "title": "Laptop Upgrade",
+            "target_amount": "5000.00",
+            "current_amount": "4000.00",
+            "target_date": (date.today() + timedelta(days=90)).isoformat(),
+            "icon": "bi-laptop",
+            "color": "#2563eb",
+        },
+    )
+    with app.app_context():
+        uid = user_model.get_user_by_username("alice")["id"]
+        gid = goal_model.list_goals(uid)[0]["id"]
+
+    contrib = client.post(
+        f"/goals/{gid}/contribute",
+        data={"amount": "1500.00"},
+        follow_redirects=True,
+    )
+    assert contrib.status_code == 200
+    with app.app_context():
+        updated = goal_model.get_goal_by_id(gid, uid)
+        assert float(updated["current_amount"]) == 5500.0
+
+
+def test_recurring_toggle_and_delete(app, client, register_and_login):
+    from app.models import recurring_model, user_model
+
+    register_and_login()
+    client.post(
+        "/recurring",
+        data={
+            "amount": "299.00",
+            "category": "Bills and Taxes",
+            "description": "Cloud Storage",
+            "frequency": "monthly",
+            "next_due_date": (date.today() + timedelta(days=5)).isoformat(),
+        },
+    )
+    with app.app_context():
+        uid = user_model.get_user_by_username("alice")["id"]
+        rid = recurring_model.list_recurring(uid)[0]["id"]
+
+    client.post(f"/recurring/{rid}/toggle")
+    with app.app_context():
+        assert int(recurring_model.get_recurring_by_id(rid, uid)["is_active"]) == 0
+
+    client.post(f"/recurring/{rid}/delete")
+    with app.app_context():
+        assert recurring_model.get_recurring_by_id(rid, uid) is None
+
+
+def test_csv_export_neutralizes_formula_injection(client, register_and_login, add_expense_record):
+    register_and_login()
+    add_expense_record("50.00", "Food", "=SUM(A1:A5) Coffee", date.today())
+    resp = client.get("/expenses/export/csv")
+    assert resp.status_code == 200
+    assert b"'=SUM(A1:A5) Coffee" in resp.data
+
+
+def test_v2_cross_user_idor_isolation(app, client, register_and_login):
+    from app.models import budget_model, goal_model, income_model, recurring_model, user_model
+
+    register_and_login(first_name="Alice", email="alice@example.com", username="alice", password="Password123")
+    client.post("/budgets", data={"category": "Food", "monthly_limit": "5000", "alert_threshold": "80"})
+    client.post(
+        "/income",
+        data={
+            "amount": "10000",
+            "source": "Salary",
+            "description": "Alice Pay",
+            "income_date": date.today().isoformat(),
+        },
+    )
+    client.post(
+        "/recurring",
+        data={
+            "amount": "500",
+            "category": "Rent",
+            "description": "Alice Sub",
+            "frequency": "monthly",
+            "next_due_date": date.today().isoformat(),
+        },
+    )
+    client.post(
+        "/goals",
+        data={
+            "title": "Alice Secret Goal",
+            "target_amount": "50000",
+            "current_amount": "1000",
+            "target_date": (date.today() + timedelta(days=120)).isoformat(),
+            "icon": "bi-shield-check",
+            "color": "#0d9488",
+        },
+    )
+
+    with app.app_context():
+        aid = user_model.get_user_by_username("alice")["id"]
+        bid = budget_model.list_budgets(aid)[0]["id"]
+        iid = income_model.list_income(aid)[0]["id"]
+        rid = recurring_model.list_recurring(aid)[0]["id"]
+        gid = goal_model.list_goals(aid)[0]["id"]
+
+    client.post("/logout")
+    register_and_login(first_name="Bob", email="bob@example.com", username="bob", password="Password123")
+
+    assert client.post(f"/budgets/{bid}/delete").status_code in (302, 404)
+    assert client.post(f"/income/{iid}/delete").status_code in (302, 404)
+    assert client.post(f"/recurring/{rid}/delete").status_code in (302, 404)
+    assert client.post(f"/recurring/{rid}/toggle").status_code in (302, 404)
+    assert client.post(f"/goals/{gid}/delete").status_code in (302, 404)
+    assert client.post(f"/goals/{gid}/contribute", data={"amount": "999"}).status_code in (302, 404)
+
+    with app.app_context():
+        assert budget_model.get_budget_by_id(bid, aid) is not None
+        assert income_model.get_income_by_id(iid, aid) is not None
+        assert recurring_model.get_recurring_by_id(rid, aid) is not None
+        assert float(goal_model.get_goal_by_id(gid, aid)["current_amount"]) == 1000.0
