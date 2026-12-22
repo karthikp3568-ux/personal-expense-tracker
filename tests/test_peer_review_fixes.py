@@ -157,3 +157,16 @@ def test_csrf_protection_enforced_when_enabled(app):
         assert resp.status_code == 400
     finally:
         app.config["WTF_CSRF_ENABLED"] = False
+
+
+def test_devops_showcase_page_public_and_authenticated(client, register_and_login):
+    pub = client.get("/devops")
+    assert pub.status_code == 200
+    for marker in (b"Why This Project Is DevOps", b"Dockerfile", b"GitHub Actions", b"Prometheus", b"/metrics"):
+        assert marker in pub.data
+
+    register_and_login()
+    auth_resp = client.get("/devops")
+    assert auth_resp.status_code == 200
+    assert b"All DevOps Practices Used in This Website" in auth_resp.data
+    assert b"Live Repository DevOps Artifacts" in auth_resp.data

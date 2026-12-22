@@ -266,6 +266,14 @@
             keywords: "preferences currency theme notifications export delete account",
         },
         {
+            id: "devops",
+            label: "Why DevOps? (CI/CD Showcase)",
+            section: "System",
+            icon: "bi-infinity",
+            url: "/devops",
+            keywords: "devops docker github actions ci cd prometheus grafana why subject",
+        },
+        {
             id: "profile",
             label: "Profile & Audit",
             section: "System",
