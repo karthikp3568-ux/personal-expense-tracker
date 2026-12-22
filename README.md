@@ -81,7 +81,8 @@ A production-style, full-stack, multi-user **Personal Expense Tracker (v3.0)** b
 
 ```powershell
 Copy-Item .env.example .env
-notepad .env   # Set strong SECRET_KEY, DB_PASSWORD, MYSQL_ROOT_PASSWORD
+notepad .env   # Required: strong SECRET_KEY, DB_PASSWORD, MYSQL_ROOT_PASSWORD
+               # Public deployment: DEMO_LOGIN_ENABLED=false and set METRICS_TOKEN
 
 # App + MySQL 8.0
 docker compose up --build -d

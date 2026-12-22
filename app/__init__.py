@@ -4,7 +4,7 @@ import logging
 from flask import Flask, jsonify, render_template, session
 from flask_mail import Mail
 from flask_wtf.csrf import CSRFError, CSRFProtect
-from config import get_config
+from config import INSECURE_SECRET_KEYS, get_config
 from app.constants import CATEGORY_COLORS, CATEGORY_ICONS, INCOME_ICONS
 from app import db as db_module
 from app.models import user_model
@@ -29,6 +29,14 @@ def create_app(config_name=None, config_override=None):
     app.config.from_object(config_cls)
     if config_override:
         app.config.update(config_override)
+
+    if app.config.get("REQUIRE_SECURE_SECRET_KEY"):
+        secret_key = (app.config.get("SECRET_KEY") or "").strip()
+        if secret_key in INSECURE_SECRET_KEYS:
+            raise RuntimeError(
+                "SECRET_KEY is missing or still a placeholder. "
+                "Set a long random SECRET_KEY before running in production."
+            )
 
     # Initialize extensions
     csrf.init_app(app)
