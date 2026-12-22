@@ -181,3 +181,37 @@ def test_demo_account_test_run_button_and_idempotent_seed(app, client):
         assert disabled.status_code == 403
     finally:
         app.config["DEMO_LOGIN_ENABLED"] = True
+
+
+def test_demo_fresh_account_starts_at_zero_and_resets(app, client, add_expense_record):
+    from app.models import transaction_model, user_model
+
+    # Seed preloaded demo first to verify isolation
+    client.post("/demo-login", follow_redirects=True)
+    with app.app_context():
+        demo_uid = user_model.get_user_by_username("demo")["id"]
+        demo_count = int(transaction_model.get_user_lifetime_stats(demo_uid)["tx_count"])
+        assert demo_count >= 10
+    client.post("/logout")
+
+    assert b"Start Fresh Demo (Zero Data)" in client.get("/").data
+    assert b"Start Fresh Demo (Zero Data)" in client.get("/login").data
+
+    r1 = client.post("/demo-fresh-login", follow_redirects=True)
+    assert r1.status_code == 200
+    assert b"0.00" in r1.data
+
+    with app.app_context():
+        fresh_uid = user_model.get_user_by_username("demo_fresh")["id"]
+        assert int(transaction_model.get_user_lifetime_stats(fresh_uid)["tx_count"]) == 0
+
+    add_expense_record("250.00", "Food", "First progressive expense")
+    with app.app_context():
+        assert int(transaction_model.get_user_lifetime_stats(fresh_uid)["tx_count"]) == 1
+
+    # Re-entering Fresh Demo resets only demo_fresh back to 0, leaving demo untouched
+    client.post("/logout")
+    client.post("/demo-fresh-login", follow_redirects=True)
+    with app.app_context():
+        assert int(transaction_model.get_user_lifetime_stats(fresh_uid)["tx_count"]) == 0
+        assert int(transaction_model.get_user_lifetime_stats(demo_uid)["tx_count"]) == demo_count
