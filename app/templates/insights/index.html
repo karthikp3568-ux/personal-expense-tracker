@@ -1,0 +1,361 @@
+{% extends "base.html" %}
+{% block title %}AI Insights{% endblock %}
+{% block page_heading %}AI Financial Intelligence Center{% endblock %}
+{% block page_subheading %}Health scoring, month-end forecasting, anomaly detection, and personalized advice{% endblock %}
+
+{% block content %}
+{% set data = intel if intel is defined and intel else {} %}
+{% set hs = data.get('health_score', {}) if data is mapping else {} %}
+{% set score_val = hs.get('score', 0)|round(0)|int %}
+{% set score_label = hs.get('label', 'Needs Data') %}
+{% set components = hs.get('components', {}) if hs is mapping else {} %}
+{% set forecast = data.get('forecast', {}) if data is mapping else {} %}
+{% set recommendations = data.get('recommendations', []) if data is mapping else [] %}
+{% set momentum = data.get('category_momentum', []) if data is mapping else [] %}
+{% set anomalies = data.get('anomalies', []) if data is mapping else [] %}
+{% set upcoming_bills = data.get('upcoming_bills', []) if data is mapping else [] %}
+{% set ring_color = '#10b981' if score_val >= 80 else ('#2563eb' if score_val >= 60 else ('#d97706' if score_val >= 40 else '#dc2626')) %}
+
+<!-- Hero Row: Health Score Ring + Component Bars + Radar Chart -->
+<div class="row g-3 g-lg-4 mb-4">
+    <div class="col-12 col-xl-7">
+        <div class="pet-card h-100">
+            <div class="pet-card-header border-bottom pb-3">
+                <div>
+                    <h2 class="pet-card-title">Financial Health Score</h2>
+                    <p class="pet-card-subtitle">Composite index across savings, budgets, consistency, and goals</p>
+                </div>
+                <span class="badge rounded-pill px-3 py-2" style="background: {{ ring_color }}1a; color: {{ ring_color }};">
+                    <i class="bi bi-stars me-1"></i>{{ score_label }}
+                </span>
+            </div>
+            <div class="pet-card-body">
+                <div class="row g-4 align-items-center">
+                    <div class="col-12 col-sm-5 d-flex flex-column align-items-center text-center">
+                        <div class="health-ring d-flex align-items-center justify-content-center rounded-circle position-relative"
+                             style="--score: {{ score_val }}; width: 170px; height: 170px; background: conic-gradient({{ ring_color }} {{ score_val * 3.6 }}deg, #e2e8f0 0deg);">
+                            <div class="rounded-circle bg-white d-flex flex-column align-items-center justify-content-center shadow-sm" style="width: 136px; height: 136px;">
+                                <span class="display-5 fw-bold mb-0 lh-1" style="color: {{ ring_color }};">{{ score_val }}</span>
+                                <span class="small text-muted fw-semibold mt-1">/ 100</span>
+                            </div>
+                        </div>
+                        <div class="fw-bold mt-3 text-dark">{{ score_label }}</div>
+                        <div class="small text-muted">Updated live from your ledger</div>
+                    </div>
+                    <div class="col-12 col-sm-7">
+                        {% set metric_defs = [
+                            ('savings_rate', 'Savings Rate', '#0d9488', 'bi-piggy-bank'),
+                            ('budget_adherence', 'Budget Adherence', '#2563eb', 'bi-wallet2'),
+                            ('consistency', 'Spending Consistency', '#7c3aed', 'bi-activity'),
+                            ('goal_progress', 'Goal Progress', '#f97316', 'bi-bullseye')
+                        ] %}
+                        <div class="d-flex flex-column gap-3">
+                            {% for key, label, color, icon in metric_defs %}
+                                {% set raw = components.get(key, 0) %}
+                                {% set val = (raw.get('score', 0) if raw is mapping else raw)|float %}
+                                <div>
+                                    <div class="d-flex justify-content-between align-items-center small mb-1">
+                                        <span class="fw-semibold text-dark">
+                                            <i class="bi {{ icon }} me-1" style="color: {{ color }};"></i>{{ label }}
+                                        </span>
+                                        <span class="fw-bold">{{ val|round(0)|int }} / 100</span>
+                                    </div>
+                                    <div class="progress" style="height: 8px; border-radius: 999px; background: #e2e8f0;">
+                                        <div class="progress-bar rounded-pill" role="progressbar"
+                                             style="width: {{ [val, 100]|min|round(1) }}%; background: {{ color }};"></div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-xl-5">
+        <div class="pet-card h-100">
+            <div class="pet-card-header border-bottom pb-3">
+                <div>
+                    <h2 class="pet-card-title">Health Radar</h2>
+                    <p class="pet-card-subtitle">Multi-axis financial balance snapshot</p>
+                </div>
+                <span class="kpi-icon kpi-icon-purple"><i class="bi bi-radar"></i></span>
+            </div>
+            <div class="pet-card-body">
+                <div class="chart-container" style="height: 250px;">
+                    <canvas id="healthRadarChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Month-End Forecast KPI Strip -->
+<div class="row g-3 g-lg-4 mb-4">
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="kpi-label">Spent So Far</div>
+            <div class="kpi-value">{{ (forecast.get('spent_so_far', forecast.get('current_spend', 0)))|currency }}</div>
+            <div class="kpi-meta">Day {{ forecast.get('day_of_month', forecast.get('days_elapsed', '—')) }} of {{ forecast.get('days_in_month', '—') }}</div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="kpi-label">Projected Month-End</div>
+            <div class="kpi-value text-primary">{{ (forecast.get('projected_total', forecast.get('projected_month_end', 0)))|currency }}</div>
+            <div class="kpi-meta">Run-rate forecast for this month</div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="kpi-label">Daily Burn Rate</div>
+            <div class="kpi-value">{{ (forecast.get('daily_average', forecast.get('daily_burn_rate', 0)))|currency }}</div>
+            <div class="kpi-meta">Average spend per active day</div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="kpi-label">Forecast Confidence</div>
+            <div class="kpi-value text-capitalize" style="font-size: 1.35rem;">{{ forecast.get('confidence', 'Moderate') }}</div>
+            <div class="kpi-meta">
+                {% if forecast.get('delta_vs_last_month') is not none %}
+                    {{ '%+.1f'|format(forecast.get('delta_vs_last_month', 0)|float) }}% vs last month
+                {% else %}
+                    Based on current-month velocity
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Forecast & Cashflow Charts Row -->
+<div class="row g-3 g-lg-4 mb-4">
+    <div class="col-12 col-lg-6">
+        <div class="pet-card h-100">
+            <div class="pet-card-header">
+                <div>
+                    <h2 class="pet-card-title">Month-End Spending Forecast</h2>
+                    <p class="pet-card-subtitle">Actual cumulative spend vs projected trajectory</p>
+                </div>
+            </div>
+            <div class="pet-card-body">
+                <div class="chart-container">
+                    <canvas id="forecastChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-lg-6">
+        <div class="pet-card h-100">
+            <div class="pet-card-header">
+                <div>
+                    <h2 class="pet-card-title">Cash Flow Trend</h2>
+                    <p class="pet-card-subtitle">Income vs expenses over recent months</p>
+                </div>
+            </div>
+            <div class="pet-card-body">
+                <div class="chart-container">
+                    <canvas id="cashflowChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recommendations + Category Momentum Row -->
+<div class="row g-3 g-lg-4 mb-4">
+    <div class="col-12 col-lg-7">
+        <div class="pet-card h-100">
+            <div class="pet-card-header border-bottom pb-3">
+                <div>
+                    <h2 class="pet-card-title">Smart Recommendations</h2>
+                    <p class="pet-card-subtitle">Actionable suggestions derived from your spending habits</p>
+                </div>
+                <span class="kpi-icon kpi-icon-blue"><i class="bi bi-lightbulb"></i></span>
+            </div>
+            <div class="pet-card-body">
+                {% if recommendations %}
+                    <div class="d-flex flex-column gap-3">
+                        {% for rec in recommendations %}
+                            {% set severity = (rec.get('severity', rec.get('level', 'info')) if rec is mapping else 'info')|lower %}
+                            <div class="p-3 rounded-3 border d-flex gap-3 align-items-start
+                                {% if severity in ['danger', 'high', 'critical'] %}bg-danger-subtle border-danger-subtle
+                                {% elif severity in ['warning', 'medium'] %}bg-warning-subtle border-warning-subtle
+                                {% elif severity in ['success', 'positive'] %}bg-success-subtle border-success-subtle
+                                {% else %}bg-light{% endif %}">
+                                <i class="bi {% if severity in ['danger', 'high', 'critical'] %}bi-exclamation-octagon-fill text-danger{% elif severity in ['warning', 'medium'] %}bi-exclamation-triangle-fill text-warning-emphasis{% elif severity in ['success', 'positive'] %}bi-check-circle-fill text-success{% else %}bi-info-circle-fill text-primary{% endif %} fs-5 mt-1"></i>
+                                <div>
+                                    {% if rec is mapping %}
+                                        {% if rec.get('title') %}<div class="fw-bold text-dark">{{ rec.get('title') }}</div>{% endif %}
+                                        <div class="small text-secondary">{{ rec.get('message', rec.get('description', '')) }}</div>
+                                    {% else %}
+                                        <div class="small text-dark">{{ rec }}</div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="empty-state py-4">
+                        <div class="empty-state-icon"><i class="bi bi-lightbulb"></i></div>
+                        <h3 class="h6 fw-bold text-dark">No recommendations yet</h3>
+                        <p class="small mb-0">Keep logging transactions, income, and budgets to receive tailored guidance.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-5">
+        <div class="pet-card h-100">
+            <div class="pet-card-header border-bottom pb-3">
+                <div>
+                    <h2 class="pet-card-title">Category Momentum</h2>
+                    <p class="pet-card-subtitle">Month-over-month category spending shifts</p>
+                </div>
+                <span class="kpi-icon kpi-icon-amber"><i class="bi bi-speedometer2"></i></span>
+            </div>
+            <div class="pet-card-body">
+                {% if momentum %}
+                    <div class="d-flex flex-wrap gap-2">
+                        {% for m in momentum %}
+                            {% set delta = (m.get('change_pct', m.get('delta_pct', m.get('percent_change', 0))) if m is mapping else 0)|float %}
+                            {% set cat = m.get('category', 'Category') if m is mapping else m %}
+                            <span class="badge rounded-pill px-3 py-2 border d-inline-flex align-items-center gap-2
+                                {% if delta > 15 %}bg-danger-subtle text-danger border-danger-subtle
+                                {% elif delta < -10 %}bg-success-subtle text-success border-success-subtle
+                                {% else %}bg-light text-dark{% endif %}">
+                                <i class="bi {{ category_icons.get(cat, 'bi-tag') }}"></i>
+                                <span>{{ cat }}</span>
+                                <span class="fw-bold">
+                                    {% if delta > 0 %}<i class="bi bi-arrow-up-short"></i>{% elif delta < 0 %}<i class="bi bi-arrow-down-short"></i>{% endif %}
+                                    {{ '%+.1f'|format(delta) }}%
+                                </span>
+                            </span>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="empty-state py-4">
+                        <div class="empty-state-icon"><i class="bi bi-bar-chart-steps"></i></div>
+                        <p class="small mb-0">Add expenses across consecutive months to detect category momentum spikes.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Anomaly Detector Table + Upcoming Bills Card -->
+<div class="row g-3 g-lg-4">
+    <div class="col-12 col-lg-7">
+        <div class="pet-card h-100">
+            <div class="pet-card-header border-bottom pb-3">
+                <div>
+                    <h2 class="pet-card-title">Anomaly Detector</h2>
+                    <p class="pet-card-subtitle">Transactions significantly above your usual category pattern</p>
+                </div>
+                <span class="kpi-icon kpi-icon-amber"><i class="bi bi-shield-exclamation"></i></span>
+            </div>
+            {% if anomalies %}
+            <div class="table-responsive">
+                <table class="table pet-table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Description</th>
+                            <th>Category</th>
+                            <th class="text-end">Amount</th>
+                            <th class="text-end">Z-Score / Factor</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for a in anomalies %}
+                        <tr>
+                            <td class="text-muted text-nowrap">
+                                {% if a.get('transaction_date') %}
+                                    {{ a.get('transaction_date').strftime('%d %b %Y') if a.get('transaction_date').strftime is defined else a.get('transaction_date') }}
+                                {% else %}
+                                    &mdash;
+                                {% endif %}
+                            </td>
+                            <td class="fw-medium">{{ a.get('description', 'Unusual Expense') }}</td>
+                            <td>
+                                <span class="category-badge">
+                                    <span class="category-dot" style="background: {{ category_colors.get(a.get('category'), '#64748b') }};"></span>
+                                    {{ a.get('category', 'Miscellaneous') }}
+                                </span>
+                            </td>
+                            <td class="text-end amount-cell text-danger">{{ (a.get('amount', 0))|currency }}</td>
+                            <td class="text-end">
+                                <span class="badge rounded-pill bg-danger-subtle text-danger">
+                                    {% if a.get('z_score') is not none %}
+                                        {{ a.get('z_score')|round(2) }}&sigma;
+                                    {% elif a.get('ratio') is not none %}
+                                        {{ a.get('ratio')|round(1) }}x avg
+                                    {% else %}
+                                        Spike
+                                    {% endif %}
+                                </span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="pet-card-body">
+                <div class="empty-state py-4">
+                    <div class="empty-state-icon"><i class="bi bi-shield-check"></i></div>
+                    <h3 class="h6 fw-bold text-dark">No spending anomalies detected</h3>
+                    <p class="small mb-0">Your recent transactions align cleanly with your historical spending patterns.</p>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-5">
+        <div class="pet-card h-100">
+            <div class="pet-card-header border-bottom pb-3">
+                <div>
+                    <h2 class="pet-card-title">Upcoming Bills</h2>
+                    <p class="pet-card-subtitle">Active recurring payments scheduled soon</p>
+                </div>
+                <a href="{{ url_for('recurring.index') }}" class="btn btn-sm btn-light border">Manage</a>
+            </div>
+            <div class="pet-card-body">
+                {% if upcoming_bills %}
+                    <ul class="list-group list-group-flush">
+                        {% for bill in upcoming_bills %}
+                        <li class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2">
+                            <div class="min-w-0">
+                                <div class="fw-semibold text-truncate">{{ bill.get('description', 'Scheduled Bill') }}</div>
+                                <div class="small text-muted">
+                                    {% if bill.get('next_due_date') %}
+                                        Due {{ bill.get('next_due_date').strftime('%d %b %Y') if bill.get('next_due_date').strftime is defined else bill.get('next_due_date') }}
+                                    {% endif %}
+                                    {% if bill.get('frequency') %} &middot; {{ bill.get('frequency')|capitalize }}{% endif %}
+                                </div>
+                            </div>
+                            <span class="amount-cell">{{ (bill.get('amount', 0))|currency }}</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <div class="empty-state py-4">
+                        <div class="empty-state-icon"><i class="bi bi-calendar-check"></i></div>
+                        <p class="small mb-0">No upcoming recurring bills due soon.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<script id="insightsInitialData" type="application/json">{{ (intel if intel is defined and intel else {})|tojson }}</script>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/insights.js') }}"></script>
+{% endblock %}

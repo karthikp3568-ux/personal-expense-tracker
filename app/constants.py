@@ -1,4 +1,4 @@
-"""Shared domain constants for categories, styling, and sorting."""
+"""Shared domain constants for categories, income sources, goals, and sorting."""
 
 CATEGORIES = [
     "Miscellaneous",
@@ -14,6 +14,58 @@ CATEGORIES = [
 
 CATEGORY_CHOICES = [(cat, cat) for cat in CATEGORIES]
 
+BUDGET_CATEGORIES = ["ALL"] + CATEGORIES
+BUDGET_CATEGORY_CHOICES = [("ALL", "Overall Monthly Budget")] + CATEGORY_CHOICES
+
+INCOME_SOURCES = [
+    "Salary",
+    "Freelance",
+    "Investment",
+    "Gift",
+    "Refund",
+    "Other",
+]
+
+INCOME_SOURCE_CHOICES = [(src, src) for src in INCOME_SOURCES]
+
+INCOME_ICONS = {
+    "Salary": "bi-briefcase",
+    "Freelance": "bi-laptop",
+    "Investment": "bi-graph-up-arrow",
+    "Gift": "bi-gift",
+    "Refund": "bi-arrow-return-left",
+    "Other": "bi-cash-stack",
+}
+
+RECURRING_FREQUENCIES = [
+    ("daily", "Daily"),
+    ("weekly", "Weekly"),
+    ("monthly", "Monthly"),
+    ("yearly", "Yearly"),
+]
+
+VALID_FREQUENCIES = [f[0] for f in RECURRING_FREQUENCIES]
+
+GOAL_ICON_CHOICES = [
+    ("bi-piggy-bank", "Savings"),
+    ("bi-airplane", "Travel"),
+    ("bi-laptop", "Tech / Gear"),
+    ("bi-house-heart", "Home"),
+    ("bi-car-front", "Vehicle"),
+    ("bi-mortarboard", "Education"),
+    ("bi-shield-check", "Emergency Fund"),
+    ("bi-heart-pulse", "Health"),
+]
+
+GOAL_COLORS = [
+    ("#2563eb", "Electric Blue"),
+    ("#0d9488", "Teal"),
+    ("#7c3aed", "Violet"),
+    ("#ec4899", "Magenta"),
+    ("#f97316", "Amber Orange"),
+    ("#10b981", "Emerald"),
+]
+
 CATEGORY_ICONS = {
     "Miscellaneous": "bi-grid",
     "Food": "bi-cup-hot",
@@ -24,6 +76,7 @@ CATEGORY_ICONS = {
     "Rent": "bi-building",
     "Bills and Taxes": "bi-receipt",
     "Vacations": "bi-airplane",
+    "ALL": "bi-wallet2",
 }
 
 CATEGORY_COLORS = {
@@ -36,6 +89,7 @@ CATEGORY_COLORS = {
     "Rent": "#2563eb",
     "Bills and Taxes": "#ef4444",
     "Vacations": "#14b8a6",
+    "ALL": "#2563eb",
 }
 
 MONTH_NAMES = [

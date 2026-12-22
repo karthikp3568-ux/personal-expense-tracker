@@ -1,0 +1,265 @@
+{% extends "base.html" %}
+{% block title %}Smart Budgets{% endblock %}
+{% block page_heading %}Smart Budgets{% endblock %}
+{% block page_subheading %}Set monthly spending limits, monitor burn rate, and stay ahead of overruns{% endblock %}
+
+{% block content %}
+{% set budget_list = budgets if budgets is defined and budgets else [] %}
+{% set s = summary if summary is defined and summary else {} %}
+{% set total_cap = s.get('total_limit', s.get('overall_cap', 0)) if s is mapping else (s.total_limit if s.total_limit is defined else 0) %}
+{% set total_spent = s.get('total_spent', s.get('spent_this_month', 0)) if s is mapping else (s.total_spent if s.total_spent is defined else 0) %}
+{% set total_remaining = s.get('total_remaining', s.get('remaining', total_cap - total_spent)) if s is mapping else (s.total_remaining if s.total_remaining is defined else 0) %}
+{% set active_alerts = s.get('active_alerts', s.get('alert_count', 0)) if s is mapping else (s.active_alerts if s.active_alerts is defined else 0) %}
+
+<!-- Summary KPI Strip -->
+<div class="row g-3 g-lg-4 mb-4">
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">Overall Monthly Cap</div>
+                    <div class="kpi-value">{{ total_cap|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-blue"><i class="bi bi-wallet2"></i></span>
+            </div>
+            <div class="kpi-meta">
+                <i class="bi bi-sliders me-1"></i> Across {{ budget_list|length }} budget{{ '' if budget_list|length == 1 else 's' }}
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">Spent This Month</div>
+                    <div class="kpi-value">{{ total_spent|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-purple"><i class="bi bi-credit-card-2-front"></i></span>
+            </div>
+            <div class="kpi-meta">
+                {% if total_cap and total_cap > 0 %}
+                    {{ ((total_spent / total_cap) * 100)|round(1) }}% of total monthly cap used
+                {% else %}
+                    Create a budget to track utilization
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">Remaining</div>
+                    <div class="kpi-value {% if total_remaining < 0 %}text-danger{% else %}text-success{% endif %}">{{ total_remaining|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-teal"><i class="bi bi-shield-check"></i></span>
+            </div>
+            <div class="kpi-meta">
+                {% if total_remaining < 0 %}
+                    <span class="text-danger fw-semibold"><i class="bi bi-exclamation-triangle me-1"></i>Over overall monthly cap</span>
+                {% else %}
+                    Available before hitting cap
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">Active Alerts</div>
+                    <div class="kpi-value {% if active_alerts > 0 %}text-warning{% endif %}">{{ active_alerts }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-amber"><i class="bi bi-bell"></i></span>
+            </div>
+            <div class="kpi-meta">
+                {% if active_alerts > 0 %}
+                    Budgets near or exceeding threshold
+                {% else %}
+                    All budgets are currently healthy
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add / Update Budget Form Card -->
+<div class="pet-card mb-4">
+    <div class="pet-card-header border-bottom pb-3">
+        <div>
+            <h2 class="pet-card-title">Set or Update Monthly Budget</h2>
+            <p class="pet-card-subtitle">Define a spending cap for all expenses or an individual category. Saving an existing category updates its limit.</p>
+        </div>
+        <span class="kpi-icon kpi-icon-blue"><i class="bi bi-plus-circle"></i></span>
+    </div>
+    <div class="pet-card-body">
+        <form method="POST" action="{{ url_for('budgets.save') }}" novalidate>
+            {% if form is defined and form %}
+                {{ form.hidden_tag() }}
+                <div class="row g-3 align-items-end">
+                    <div class="col-12 col-md-4">
+                        {{ form.category.label(class="form-label") }}
+                        {{ form.category(class="form-select" + (" is-invalid" if form.category.errors else "")) }}
+                        {% for error in form.category.errors %}
+                            <div class="invalid-feedback">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    <div class="col-12 col-sm-6 col-md-3">
+                        {{ form.monthly_limit.label(class="form-label") }}
+                        <div class="input-group has-validation">
+                            <span class="input-group-text bg-light fw-bold">{{ currency_symbol }}</span>
+                            {{ form.monthly_limit(class="form-control" + (" is-invalid" if form.monthly_limit.errors else ""), placeholder="0.00", step="0.01", min="0.01") }}
+                            {% for error in form.monthly_limit.errors %}
+                                <div class="invalid-feedback">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <div class="col-12 col-sm-6 col-md-3">
+                        {{ form.alert_threshold.label(class="form-label") }}
+                        <div class="input-group has-validation">
+                            {{ form.alert_threshold(class="form-control" + (" is-invalid" if form.alert_threshold.errors else ""), placeholder="80", min="1", max="100") }}
+                            <span class="input-group-text bg-light fw-semibold">%</span>
+                            {% for error in form.alert_threshold.errors %}
+                                <div class="invalid-feedback">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-2">
+                        <button type="submit" class="btn btn-primary w-100 d-inline-flex align-items-center justify-content-center gap-2">
+                            <i class="bi bi-check2-circle"></i> Save Budget
+                        </button>
+                    </div>
+                </div>
+            {% else %}
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <p class="small text-muted mb-0">Budget form is unavailable right now.</p>
+            {% endif %}
+        </form>
+    </div>
+</div>
+
+<!-- Budget Progress Cards Grid -->
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <div>
+        <h2 class="h6 fw-bold mb-0">Budget Trackers</h2>
+        <div class="small text-muted">Live utilization, projected month-end spend, and safe daily allowance</div>
+    </div>
+</div>
+
+{% if budget_list %}
+<div class="row g-3 g-lg-4">
+    {% for b in budget_list %}
+        {% set cat_label = 'Overall Monthly Budget' if b.category == 'ALL' else b.category %}
+        {% set cat_color = category_colors.get(b.category, '#2563eb') %}
+        {% set cat_icon = category_icons.get(b.category, 'bi-wallet2') %}
+        {% set pct = (b.percent_used if b.percent_used is defined and b.percent_used is not none else ((b.spent / b.monthly_limit * 100) if b.monthly_limit else 0))|float %}
+        {% set clamped_pct = 100 if pct > 100 else (0 if pct < 0 else pct) %}
+        {% set status = (b.status if b.status is defined and b.status else ('exceeded' if pct >= 100 else ('warning' if pct >= (b.alert_threshold or 80) else 'healthy')))|lower %}
+        {% set projected = b.projected_spend if b.projected_spend is defined and b.projected_spend is not none else (b.projected if b.projected is defined else b.spent) %}
+        {% set daily_safe = b.daily_allowance if b.daily_allowance is defined and b.daily_allowance is not none else (b.safe_daily_allowance if b.safe_daily_allowance is defined and b.safe_daily_allowance is not none else 0) %}
+        {% set remaining = b.remaining if b.remaining is defined and b.remaining is not none else (b.monthly_limit - b.spent) %}
+        <div class="col-12 col-md-6 col-xl-4">
+            <div class="pet-card pet-card-hover h-100 d-flex flex-column">
+                <div class="pet-card-header pb-2">
+                    <div class="d-flex align-items-center gap-2 min-w-0">
+                        <span class="kpi-icon flex-shrink-0" style="background: {{ cat_color }}18; color: {{ cat_color }};">
+                            <i class="bi {{ cat_icon }}"></i>
+                        </span>
+                        <div class="min-w-0">
+                            <h3 class="pet-card-title text-truncate">{{ cat_label }}</h3>
+                            <p class="pet-card-subtitle mb-0">Alert at {{ b.alert_threshold|default(80) }}%</p>
+                        </div>
+                    </div>
+                    <span class="badge rounded-pill px-3 py-2 text-capitalize flex-shrink-0
+                        {% if status == 'exceeded' %}bg-danger-subtle text-danger border border-danger-subtle
+                        {% elif status == 'warning' %}bg-warning-subtle text-warning-emphasis border border-warning-subtle
+                        {% else %}bg-success-subtle text-success border border-success-subtle{% endif %}">
+                        {% if status == 'exceeded' %}
+                            <i class="bi bi-exclamation-octagon-fill me-1"></i>
+                        {% elif status == 'warning' %}
+                            <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                        {% else %}
+                            <i class="bi bi-check-circle-fill me-1"></i>
+                        {% endif %}
+                        {{ status }}
+                    </span>
+                </div>
+
+                <div class="pet-card-body pt-2 d-flex flex-column flex-grow-1">
+                    <div class="d-flex justify-content-between align-items-baseline mb-2">
+                        <div>
+                            <span class="fs-5 fw-bold amount-cell">{{ (b.spent|default(0))|currency }}</span>
+                            <span class="small text-muted">of {{ (b.monthly_limit|default(0))|currency }}</span>
+                        </div>
+                        <span class="small fw-bold
+                            {% if status == 'exceeded' %}text-danger
+                            {% elif status == 'warning' %}text-warning-emphasis
+                            {% else %}text-success{% endif %}">
+                            {{ pct|round(1) }}%
+                        </span>
+                    </div>
+
+                    <div class="budget-progress mb-3" style="height: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden;">
+                        <div class="budget-bar-fill h-100 rounded-pill {{ status }}"
+                             style="width: {{ clamped_pct|round(1) }}%; background: {% if status == 'exceeded' %}#dc2626{% elif status == 'warning' %}#d97706{% else %}{{ cat_color }}{% endif %}; transition: width 0.35s ease;"></div>
+                    </div>
+
+                    <div class="row g-2 small mb-3">
+                        <div class="col-6">
+                            <div class="p-2 rounded-3 bg-light border">
+                                <div class="text-muted" style="font-size: 0.72rem;">Remaining</div>
+                                <div class="fw-bold amount-cell {% if remaining < 0 %}text-danger{% endif %}">{{ remaining|currency }}</div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="p-2 rounded-3 bg-light border">
+                                <div class="text-muted" style="font-size: 0.72rem;">Safe Daily Allowance</div>
+                                <div class="fw-bold amount-cell">{{ daily_safe|currency }}</div>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <div class="p-2 rounded-3 bg-light border d-flex justify-content-between align-items-center">
+                                <span class="text-muted" style="font-size: 0.76rem;">
+                                    <i class="bi bi-graph-up-arrow me-1"></i>Projected Month-End
+                                </span>
+                                <span class="fw-bold amount-cell {% if b.monthly_limit and projected > b.monthly_limit %}text-danger{% endif %}">
+                                    {{ projected|currency }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center">
+                        <span class="small text-muted">
+                            {% if remaining < 0 %}
+                                Over by {{ (remaining|abs)|currency }}
+                            {% elif b.monthly_limit and projected > b.monthly_limit %}
+                                On pace to overrun
+                            {% else %}
+                                On track this month
+                            {% endif %}
+                        </span>
+                        <form method="POST" action="{{ url_for('budgets.delete', budget_id=b.id) }}" class="d-inline" onsubmit="return confirm('Remove budget for {{ cat_label }}?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete budget">
+                                <i class="bi bi-trash3"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="pet-card">
+    <div class="pet-card-body">
+        <div class="empty-state">
+            <div class="empty-state-icon"><i class="bi bi-wallet2"></i></div>
+            <h3 class="h6 fw-bold text-dark">No smart budgets configured yet</h3>
+            <p class="small mb-0">Use the form above to set an overall monthly cap or category limits to unlock live pacing alerts.</p>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

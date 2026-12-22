@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% block title %}Income &amp; Cash Flow{% endblock %}
+{% block page_heading %}Income &amp; Cash Flow{% endblock %}
+{% block page_subheading %}Track incoming earnings alongside expenses to understand your true savings rate{% endblock %}
+
+{% block content %}
+{% set s = summary if summary is defined and summary else {} %}
+{% set income_items = incomes if incomes is defined and incomes else (entries if entries is defined and entries else (records if records is defined and records else [])) %}
+{% set month_income = s.get('month_income', s.get('total_income', 0)) if s is mapping else (s.month_income if s.month_income is defined else 0) %}
+{% set month_expenses = s.get('month_expenses', s.get('total_expenses', 0)) if s is mapping else (s.month_expenses if s.month_expenses is defined else 0) %}
+{% set net_cash_flow = s.get('net_cash_flow', month_income - month_expenses) if s is mapping else (s.net_cash_flow if s.net_cash_flow is defined else (month_income - month_expenses)) %}
+{% set savings_rate = s.get('savings_rate', ((net_cash_flow / month_income * 100) if month_income else 0)) if s is mapping else (s.savings_rate if s.savings_rate is defined else 0) %}
+
+<!-- Summary KPI Strip -->
+<div class="row g-3 g-lg-4 mb-4">
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">This Month Income</div>
+                    <div class="kpi-value text-success">{{ month_income|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-teal"><i class="bi bi-arrow-down-left-circle"></i></span>
+            </div>
+            <div class="kpi-meta">
+                <i class="bi bi-cash-stack me-1"></i> Total recorded inflows
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">Expenses</div>
+                    <div class="kpi-value text-danger">{{ month_expenses|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-amber"><i class="bi bi-arrow-up-right-circle"></i></span>
+            </div>
+            <div class="kpi-meta">
+                <i class="bi bi-receipt me-1"></i> Outflows for the current month
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">Net Cash Flow</div>
+                    <div class="kpi-value {% if net_cash_flow < 0 %}text-danger{% else %}text-primary{% endif %}">
+                        {% if net_cash_flow > 0 %}+{% endif %}{{ net_cash_flow|currency }}
+                    </div>
+                </div>
+                <span class="kpi-icon kpi-icon-blue"><i class="bi bi-activity"></i></span>
+            </div>
+            <div class="kpi-meta">
+                {% if net_cash_flow >= 0 %}
+                    Surplus retained this month
+                {% else %}
+                    <span class="text-danger fw-semibold">Deficit: expenses exceed income</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">Savings Rate</div>
+                    <div class="kpi-value {% if savings_rate >= 20 %}text-success{% elif savings_rate < 0 %}text-danger{% endif %}">
+                        {{ savings_rate|round(1) }}%
+                    </div>
+                </div>
+                <span class="kpi-icon kpi-icon-purple"><i class="bi bi-piggy-bank"></i></span>
+            </div>
+            <div class="kpi-meta">
+                {% if savings_rate >= 20 %}
+                    <i class="bi bi-check-circle me-1"></i> Meeting the 20% benchmark
+                {% elif month_income > 0 %}
+                    Target 20%+ of monthly income
+                {% else %}
+                    Log income to compute rate
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Income Form Card -->
+<div class="pet-card mb-4">
+    <div class="pet-card-header border-bottom pb-3">
+        <div>
+            <h2 class="pet-card-title">Add Income Entry</h2>
+            <p class="pet-card-subtitle">Record salary, freelance payments, dividends, gifts, or refunds.</p>
+        </div>
+        <span class="kpi-icon kpi-icon-teal"><i class="bi bi-plus-circle"></i></span>
+    </div>
+    <div class="pet-card-body">
+        <form method="POST" action="{{ url_for('income.add') }}" novalidate>
+            {% if form is defined and form %}
+                {{ form.hidden_tag() }}
+                <div class="row g-3 align-items-end">
+                    <div class="col-12 col-sm-6 col-lg-2">
+                        {{ form.amount.label(class="form-label") }}
+                        <div class="input-group has-validation">
+                            <span class="input-group-text bg-light fw-bold">{{ currency_symbol }}</span>
+                            {{ form.amount(class="form-control" + (" is-invalid" if form.amount.errors else ""), placeholder="0.00", step="0.01", min="0.01") }}
+                            {% for error in form.amount.errors %}
+                                <div class="invalid-feedback">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg-2">
+                        {{ form.source.label(class="form-label") }}
+                        {{ form.source(class="form-select" + (" is-invalid" if form.source.errors else "")) }}
+                        {% for error in form.source.errors %}
+                            <div class="invalid-feedback">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg-2">
+                        {{ form.income_date.label(class="form-label") }}
+                        {{ form.income_date(class="form-control" + (" is-invalid" if form.income_date.errors else "")) }}
+                        {% for error in form.income_date.errors %}
+                            <div class="invalid-feedback">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg-4">
+                        {{ form.description.label(class="form-label") }}
+                        {{ form.description(class="form-control" + (" is-invalid" if form.description.errors else ""), placeholder="e.g., Monthly salary, Freelance invoice #14") }}
+                        {% for error in form.description.errors %}
+                            <div class="invalid-feedback">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    <div class="col-12 col-lg-2">
+                        <button type="submit" class="btn btn-primary w-100 d-inline-flex align-items-center justify-content-center gap-2">
+                            <i class="bi bi-check2-circle"></i> Add Income
+                        </button>
+                    </div>
+                </div>
+            {% else %}
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <p class="small text-muted mb-0">Income form is unavailable right now.</p>
+            {% endif %}
+        </form>
+    </div>
+</div>
+
+<!-- Recent Income Ledger Table -->
+<div class="pet-card">
+    <div class="pet-card-header">
+        <div>
+            <h2 class="pet-card-title">Recent Income Ledger</h2>
+            <p class="pet-card-subtitle">All recorded income streams ordered by most recent date</p>
+        </div>
+        <span class="badge rounded-pill bg-light border text-dark px-3 py-2">
+            {{ income_items|length }} entr{{ 'y' if income_items|length == 1 else 'ies' }}
+        </span>
+    </div>
+
+    {% if income_items %}
+    <div class="table-responsive">
+        <table class="table pet-table mb-0">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Description</th>
+                    <th>Source</th>
+                    <th class="text-end">Amount</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in income_items %}
+                <tr>
+                    <td class="text-muted text-nowrap">
+                        {% if item.income_date %}
+                            {{ item.income_date.strftime('%d %b %Y') if item.income_date.strftime is defined else item.income_date }}
+                        {% else %}
+                            &mdash;
+                        {% endif %}
+                    </td>
+                    <td class="fw-medium">{{ item.description|default('—') }}</td>
+                    <td>
+                        <span class="category-badge">
+                            <span class="category-dot" style="background: #0d9488;"></span>
+                            <i class="bi {{ income_icons.get(item.source, 'bi-cash-stack') if income_icons is defined and income_icons else 'bi-cash-stack' }}"></i>
+                            {{ item.source|default('Other') }}
+                        </span>
+                    </td>
+                    <td class="text-end amount-cell text-success">+{{ (item.amount|default(0))|currency }}</td>
+                    <td class="text-end text-nowrap">
+                        <form method="POST" action="{{ url_for('income.delete', income_id=item.id) }}" class="d-inline" onsubmit="return confirm('Delete this income entry?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete income entry">
+                                <i class="bi bi-trash3"></i>
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="pet-card-body">
+        <div class="empty-state">
+            <div class="empty-state-icon"><i class="bi bi-cash-coin"></i></div>
+            <h3 class="h6 fw-bold text-dark">No income entries logged yet</h3>
+            <p class="small mb-0">Add your salary or other income above to calculate net cash flow and savings rate.</p>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

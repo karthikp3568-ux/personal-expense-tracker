@@ -1,0 +1,257 @@
+{% extends "base.html" %}
+{% block title %}Recurring Bills{% endblock %}
+{% block page_heading %}Recurring Bills &amp; Auto-Post{% endblock %}
+{% block page_subheading %}Manage subscriptions, rent, and scheduled payments with one-click posting{% endblock %}
+
+{% block content %}
+{% set bill_list = bills if bills is defined and bills else (recurring_bills if recurring_bills is defined and recurring_bills else []) %}
+{% set s = summary if summary is defined and summary else {} %}
+{% set active_count = s.get('active_count', s.get('active_subscriptions', 0)) if s is mapping else (s.active_count if s.active_count is defined else 0) %}
+{% set monthly_commitment = s.get('monthly_commitment', s.get('estimated_monthly', 0)) if s is mapping else (s.monthly_commitment if s.monthly_commitment is defined else 0) %}
+{% set due_now_count = s.get('due_count', s.get('due_now', 0)) if s is mapping else (s.due_count if s.due_count is defined else 0) %}
+
+<!-- Top Summary Strip + Process All Due Bills Action -->
+<div class="row g-3 g-lg-4 mb-4">
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">Active Subscriptions</div>
+                    <div class="kpi-value">{{ active_count }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-blue"><i class="bi bi-arrow-repeat"></i></span>
+            </div>
+            <div class="kpi-meta">
+                Out of {{ bill_list|length }} total rule{{ '' if bill_list|length == 1 else 's' }}
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">Est. Monthly Commitment</div>
+                    <div class="kpi-value">{{ monthly_commitment|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-teal"><i class="bi bi-calendar2-week"></i></span>
+            </div>
+            <div class="kpi-meta">
+                Normalized monthly equivalent cost
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">Due Now</div>
+                    <div class="kpi-value {% if due_now_count > 0 %}text-warning{% endif %}">{{ due_now_count }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-amber"><i class="bi bi-clock-history"></i></span>
+            </div>
+            <div class="kpi-meta">
+                {% if due_now_count > 0 %}
+                    Ready to auto-post into expenses
+                {% else %}
+                    All bills are up to date
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card justify-content-center">
+            <div class="kpi-label mb-2">Auto-Post Scheduler</div>
+            <form method="POST" action="{{ url_for('recurring.process_all') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-primary w-100 d-inline-flex align-items-center justify-content-center gap-2" {% if due_now_count == 0 %}disabled{% endif %}>
+                    <i class="bi bi-lightning-charge-fill"></i> Process All Due Bills
+                </button>
+            </form>
+            <div class="kpi-meta mt-2">
+                Posts due bills directly to your expense ledger
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Recurring Bill Form Card -->
+<div class="pet-card mb-4">
+    <div class="pet-card-header border-bottom pb-3">
+        <div>
+            <h2 class="pet-card-title">Add Recurring Bill</h2>
+            <p class="pet-card-subtitle">Schedule rent, utilities, memberships, or any repeating expense.</p>
+        </div>
+        <span class="kpi-icon kpi-icon-purple"><i class="bi bi-calendar-plus"></i></span>
+    </div>
+    <div class="pet-card-body">
+        <form method="POST" action="{{ url_for('recurring.add') }}" novalidate>
+            {% if form is defined and form %}
+                {{ form.hidden_tag() }}
+                <div class="row g-3 align-items-end">
+                    <div class="col-12 col-sm-6 col-lg-2">
+                        {{ form.amount.label(class="form-label") }}
+                        <div class="input-group has-validation">
+                            <span class="input-group-text bg-light fw-bold">{{ currency_symbol }}</span>
+                            {{ form.amount(class="form-control" + (" is-invalid" if form.amount.errors else ""), placeholder="0.00", step="0.01", min="0.01") }}
+                            {% for error in form.amount.errors %}
+                                <div class="invalid-feedback">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg-2">
+                        {{ form.category.label(class="form-label") }}
+                        {{ form.category(class="form-select" + (" is-invalid" if form.category.errors else "")) }}
+                        {% for error in form.category.errors %}
+                            <div class="invalid-feedback">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg-2">
+                        {{ form.frequency.label(class="form-label") }}
+                        {{ form.frequency(class="form-select" + (" is-invalid" if form.frequency.errors else "")) }}
+                        {% for error in form.frequency.errors %}
+                            <div class="invalid-feedback">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg-2">
+                        {{ form.next_due_date.label(class="form-label") }}
+                        {{ form.next_due_date(class="form-control" + (" is-invalid" if form.next_due_date.errors else "")) }}
+                        {% for error in form.next_due_date.errors %}
+                            <div class="invalid-feedback">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    <div class="col-12 col-lg-2">
+                        {{ form.description.label(class="form-label") }}
+                        {{ form.description(class="form-control" + (" is-invalid" if form.description.errors else ""), placeholder="e.g., Netflix, Rent") }}
+                        {% for error in form.description.errors %}
+                            <div class="invalid-feedback">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    <div class="col-12 col-lg-2">
+                        <button type="submit" class="btn btn-primary w-100 d-inline-flex align-items-center justify-content-center gap-2">
+                            <i class="bi bi-plus-lg"></i> Add Bill
+                        </button>
+                    </div>
+                </div>
+            {% else %}
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <p class="small text-muted mb-0">Recurring bill form is unavailable right now.</p>
+            {% endif %}
+        </form>
+    </div>
+</div>
+
+<!-- Recurring Bills Table -->
+<div class="pet-card">
+    <div class="pet-card-header">
+        <div>
+            <h2 class="pet-card-title">Scheduled Recurring Bills</h2>
+            <p class="pet-card-subtitle">Pause, resume, manually post, or remove recurring payment rules</p>
+        </div>
+        <span class="badge rounded-pill bg-light border text-dark px-3 py-2">
+            {{ bill_list|length }} bill{{ '' if bill_list|length == 1 else 's' }}
+        </span>
+    </div>
+
+    {% if bill_list %}
+    <div class="table-responsive">
+        <table class="table pet-table mb-0">
+            <thead>
+                <tr>
+                    <th>Bill</th>
+                    <th>Category</th>
+                    <th>Frequency</th>
+                    <th>Next Due Date</th>
+                    <th>Status</th>
+                    <th class="text-end">Amount</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for bill in bill_list %}
+                {% set is_active = bill.is_active if bill.is_active is defined else True %}
+                {% set is_overdue = bill.is_overdue if bill.is_overdue is defined else False %}
+                {% set is_due = bill.is_due if bill.is_due is defined else False %}
+                <tr class="{% if not is_active %}opacity-75{% endif %}">
+                    <td class="fw-semibold">{{ bill.description|default('Recurring Bill') }}</td>
+                    <td>
+                        <span class="category-badge">
+                            <span class="category-dot" style="background: {{ category_colors.get(bill.category, '#64748b') }};"></span>
+                            <i class="bi {{ category_icons.get(bill.category, 'bi-tag') }}"></i>
+                            {{ bill.category|default('Miscellaneous') }}
+                        </span>
+                    </td>
+                    <td>
+                        <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle text-capitalize px-2 py-1">
+                            <i class="bi bi-repeat me-1"></i>{{ bill.frequency|default('monthly') }}
+                        </span>
+                    </td>
+                    <td class="text-nowrap">
+                        <span class="{% if is_active and is_overdue %}text-danger fw-semibold{% elif is_active and is_due %}text-warning-emphasis fw-semibold{% else %}text-muted{% endif %}">
+                            {% if bill.next_due_date %}
+                                {{ bill.next_due_date.strftime('%d %b %Y') if bill.next_due_date.strftime is defined else bill.next_due_date }}
+                            {% else %}
+                                &mdash;
+                            {% endif %}
+                        </span>
+                        {% if is_active and is_overdue %}
+                            <span class="badge rounded-pill bg-danger-subtle text-danger ms-1">Overdue</span>
+                        {% elif is_active and is_due %}
+                            <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis ms-1">Due Today</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if is_active %}
+                            <span class="badge rounded-pill bg-success-subtle text-success border border-success-subtle">
+                                <i class="bi bi-play-circle-fill me-1"></i>Active
+                            </span>
+                        {% else %}
+                            <span class="badge rounded-pill bg-secondary-subtle text-secondary border border-secondary-subtle">
+                                <i class="bi bi-pause-circle-fill me-1"></i>Paused
+                            </span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end amount-cell">{{ (bill.amount|default(0))|currency }}</td>
+                    <td class="text-end text-nowrap">
+                        <div class="d-inline-flex align-items-center gap-1">
+                            {% if is_active %}
+                            <form method="POST" action="{{ url_for('recurring.process', bill_id=bill.id) }}" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-primary" title="Post expense now">
+                                    <i class="bi bi-lightning-charge me-1"></i>Post Now
+                                </button>
+                            </form>
+                            {% endif %}
+                            <form method="POST" action="{{ url_for('recurring.toggle', bill_id=bill.id) }}" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-light border" title="{{ 'Pause bill' if is_active else 'Resume bill' }}">
+                                    {% if is_active %}
+                                        <i class="bi bi-pause-fill"></i> Pause
+                                    {% else %}
+                                        <i class="bi bi-play-fill"></i> Resume
+                                    {% endif %}
+                                </button>
+                            </form>
+                            <form method="POST" action="{{ url_for('recurring.delete', bill_id=bill.id) }}" class="d-inline" onsubmit="return confirm('Delete this recurring bill?');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete recurring bill">
+                                    <i class="bi bi-trash3"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="pet-card-body">
+        <div class="empty-state">
+            <div class="empty-state-icon"><i class="bi bi-calendar-check"></i></div>
+            <h3 class="h6 fw-bold text-dark">No recurring bills scheduled</h3>
+            <p class="small mb-0">Add subscriptions or fixed monthly expenses above to keep track of due dates and auto-post them effortlessly.</p>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% block title %}Import Expenses (CSV){% endblock %}
+{% block page_heading %}CSV Bulk Import{% endblock %}
+{% block page_subheading %}Upload multiple transactions at once from bank exports or spreadsheets{% endblock %}
+
+{% block extra_css %}
+<style>
+    .csv-dropzone {
+        border: 2px dashed #cbd5e1;
+        border-radius: 16px;
+        background: #f8fafc;
+        transition: border-color 0.2s ease, background-color 0.2s ease;
+        cursor: pointer;
+    }
+    .csv-dropzone:hover,
+    .csv-dropzone.is-dragover {
+        border-color: #2563eb;
+        background: #eff6ff;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- Upload Form Card -->
+    <div class="col-12 col-lg-7">
+        <div class="pet-card h-100">
+            <div class="pet-card-header border-bottom pb-3">
+                <div>
+                    <h2 class="pet-card-title">Upload CSV File</h2>
+                    <p class="pet-card-subtitle">Select or drag-and-drop a UTF-8 `.csv` file with your expense records.</p>
+                </div>
+                <span class="kpi-icon kpi-icon-blue"><i class="bi bi-file-earmark-arrow-up"></i></span>
+            </div>
+            <div class="pet-card-body">
+                <form method="POST" action="{{ url_for('transfer.import_csv') }}" enctype="multipart/form-data" id="csvImportForm">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <label for="csv_file" class="csv-dropzone w-100 p-4 p-md-5 text-center d-block mb-3" id="csvDropzone">
+                        <div class="mb-3">
+                            <span class="d-inline-flex align-items-center justify-content-center rounded-circle bg-primary-subtle text-primary" style="width: 60px; height: 60px; font-size: 1.65rem;">
+                                <i class="bi bi-cloud-arrow-up"></i>
+                            </span>
+                        </div>
+                        <div class="fw-bold text-dark mb-1">Drag &amp; drop your CSV file here, or click to browse</div>
+                        <div class="small text-muted mb-2">Supports standard comma-separated files (`.csv`)</div>
+                        <div id="csvFileName" class="badge rounded-pill bg-light border text-dark px-3 py-2 d-none"></div>
+                        <input type="file" id="csv_file" name="csv_file" accept=".csv,text/csv" class="visually-hidden" required>
+                    </label>
+
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2">
+                        <a href="{{ url_for('expenses.history') }}" class="btn btn-light border">
+                            <i class="bi bi-arrow-left me-1"></i> Back to History
+                        </a>
+                        <button type="submit" class="btn btn-primary px-4 d-inline-flex align-items-center gap-2">
+                            <i class="bi bi-upload"></i> Import Transactions
+                        </button>
+                    </div>
+                </form>
+
+                {% if import_result is defined and import_result %}
+                    {% set imported_count = import_result.get('imported', import_result.get('imported_count', 0)) if import_result is mapping else (import_result.imported if import_result.imported is defined else 0) %}
+                    {% set skipped_count = import_result.get('skipped', import_result.get('skipped_count', 0)) if import_result is mapping else (import_result.skipped if import_result.skipped is defined else 0) %}
+                    {% set errors_list = import_result.get('errors', []) if import_result is mapping else (import_result.errors if import_result.errors is defined else []) %}
+                    <div class="mt-4 pt-4 border-top">
+                        <h3 class="h6 fw-bold mb-3 d-flex align-items-center gap-2">
+                            <i class="bi bi-clipboard-check text-primary"></i> Import Summary
+                        </h3>
+                        <div class="row g-3 mb-3">
+                            <div class="col-6">
+                                <div class="p-3 rounded-3 bg-success-subtle border border-success-subtle text-center">
+                                    <div class="display-6 fw-bold text-success lh-1">{{ imported_count }}</div>
+                                    <div class="small fw-semibold text-success mt-1">Rows Imported</div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="p-3 rounded-3 {% if skipped_count > 0 %}bg-warning-subtle border border-warning-subtle{% else %}bg-light border{% endif %} text-center">
+                                    <div class="display-6 fw-bold {% if skipped_count > 0 %}text-warning-emphasis{% else %}text-muted{% endif %} lh-1">{{ skipped_count }}</div>
+                                    <div class="small fw-semibold {% if skipped_count > 0 %}text-warning-emphasis{% else %}text-muted{% endif %} mt-1">Rows Skipped</div>
+                                </div>
+                            </div>
+                        </div>
+                        {% if errors_list %}
+                            <div class="alert alert-warning border-0 small mb-0">
+                                <div class="fw-bold mb-1"><i class="bi bi-exclamation-triangle me-1"></i>Skipped Row Details</div>
+                                <ul class="mb-0 ps-3">
+                                    {% for err in errors_list[:10] %}
+                                        <li>{{ err }}</li>
+                                    {% endfor %}
+                                    {% if errors_list|length > 10 %}
+                                        <li class="text-muted">&hellip;and {{ errors_list|length - 10 }} more row(s).</li>
+                                    {% endif %}
+                                </ul>
+                            </div>
+                        {% endif %}
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Expected Format Guide Card -->
+    <div class="col-12 col-lg-5">
+        <div class="pet-card h-100">
+            <div class="pet-card-header border-bottom pb-3">
+                <div>
+                    <h2 class="pet-card-title">Expected CSV Format</h2>
+                    <p class="pet-card-subtitle">Follow this header structure for smooth imports.</p>
+                </div>
+                <span class="kpi-icon kpi-icon-teal"><i class="bi bi-filetype-csv"></i></span>
+            </div>
+            <div class="pet-card-body">
+                <div class="mb-3">
+                    <div class="small fw-semibold text-muted text-uppercase mb-2">Required Header Columns</div>
+                    <pre class="bg-light border rounded-3 p-3 small mb-0"><code>amount,category,description,transaction_date
+450.00,Groceries,Weekly supermarket run,2026-12-01
+180.50,Food,Lunch with team,2026-12-02
+1200.00,Bills and Taxes,Electricity bill,2026-12-05</code></pre>
+                </div>
+
+                <ul class="list-unstyled small text-secondary d-flex flex-column gap-2 mb-4">
+                    <li class="d-flex align-items-start gap-2">
+                        <i class="bi bi-check-circle-fill text-success mt-1"></i>
+                        <span><strong>amount</strong>: Positive numeric value (e.g., <code>250.00</code>), no currency symbol.</span>
+                    </li>
+                    <li class="d-flex align-items-start gap-2">
+                        <i class="bi bi-check-circle-fill text-success mt-1"></i>
+                        <span><strong>category</strong>: Valid expense category (defaults to <code>Miscellaneous</code> if unmatched).</span>
+                    </li>
+                    <li class="d-flex align-items-start gap-2">
+                        <i class="bi bi-check-circle-fill text-success mt-1"></i>
+                        <span><strong>description</strong>: Short note between 2 and 255 characters.</span>
+                    </li>
+                    <li class="d-flex align-items-start gap-2">
+                        <i class="bi bi-check-circle-fill text-success mt-1"></i>
+                        <span><strong>transaction_date</strong>: ISO format <code>YYYY-MM-DD</code>.</span>
+                    </li>
+                </ul>
+
+                <div class="p-3 rounded-3 bg-primary-subtle border border-primary-subtle">
+                    <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
+                        <div class="small">
+                            <div class="fw-bold text-primary">Need a starter template?</div>
+                            <div class="text-secondary">Download a pre-formatted sample CSV.</div>
+                        </div>
+                        <a class="btn btn-sm btn-primary text-nowrap"
+                           download="finpulse_import_template.csv"
+                           href="data:text/csv;charset=utf-8,amount,category,description,transaction_date%0A450.00,Groceries,Weekly%20supermarket%20run,2026-12-01%0A180.50,Food,Lunch%20with%20team,2026-12-02%0A1200.00,Bills%20and%20Taxes,Electricity%20bill,2026-12-05">
+                            <i class="bi bi-download me-1"></i> Sample CSV
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const dropzone = document.getElementById("csvDropzone");
+    const fileInput = document.getElementById("csv_file");
+    const fileNameBadge = document.getElementById("csvFileName");
+    if (!dropzone || !fileInput || !fileNameBadge) return;
+
+    function updateLabel(files) {
+        if (files && files.length > 0) {
+            fileNameBadge.textContent = files[0].name;
+            fileNameBadge.classList.remove("d-none");
+        } else {
+            fileNameBadge.textContent = "";
+            fileNameBadge.classList.add("d-none");
+        }
+    }
+
+    fileInput.addEventListener("change", function () {
+        updateLabel(fileInput.files);
+    });
+
+    ["dragenter", "dragover"].forEach(function (evt) {
+        dropzone.addEventListener(evt, function (e) {
+            e.preventDefault();
+            dropzone.classList.add("is-dragover");
+        });
+    });
+
+    ["dragleave", "drop"].forEach(function (evt) {
+        dropzone.addEventListener(evt, function (e) {
+            e.preventDefault();
+            dropzone.classList.remove("is-dragover");
+        });
+    });
+
+    dropzone.addEventListener("drop", function (e) {
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+            fileInput.files = e.dataTransfer.files;
+            updateLabel(fileInput.files);
+        }
+    });
+});
+</script>
+{% endblock %}
