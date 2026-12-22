@@ -19,28 +19,160 @@ from app.services import expense_service
 expense_bp = Blueprint("expenses", __name__, url_prefix="/expenses")
 
 
+def _parse_extra_rows():
+    """Parse and validate optional extra expense rows submitted from /expenses/add."""
+    from datetime import date as dt_date
+    from decimal import Decimal, InvalidOperation
+
+    amounts = request.form.getlist("extra_amount")
+    categories = request.form.getlist("extra_category")
+    descriptions = request.form.getlist("extra_description")
+    dates = request.form.getlist("extra_date")
+
+    row_count = max(len(amounts), len(categories), len(descriptions), len(dates))
+    valid_rows = []
+    submitted_rows = []
+    errors = []
+
+    for idx in range(row_count):
+        raw_amount = (amounts[idx] if idx < len(amounts) else "").strip()
+        raw_cat = (categories[idx] if idx < len(categories) else "").strip()
+        raw_desc = (descriptions[idx] if idx < len(descriptions) else "").strip()
+        raw_date = (dates[idx] if idx < len(dates) else "").strip()
+
+        # Skip totally blank extra rows gracefully
+        if not raw_amount and not raw_desc:
+            continue
+
+        row_num = idx + 2
+        submitted_rows.append(
+            {
+                "amount": raw_amount,
+                "category": raw_cat or CATEGORIES[0],
+                "description": raw_desc,
+                "transaction_date": raw_date or dt_date.today().isoformat(),
+            }
+        )
+
+        row_errors = []
+        parsed_amount = None
+        try:
+            parsed_amount = Decimal(raw_amount).quantize(Decimal("0.01"))
+            if parsed_amount <= 0:
+                row_errors.append("amount must be greater than zero")
+        except (InvalidOperation, ValueError):
+            row_errors.append("enter a valid positive amount")
+
+        if raw_cat not in CATEGORIES:
+            row_errors.append("select an approved category")
+
+        if len(raw_desc) < 2 or len(raw_desc) > 255:
+            row_errors.append("description must be 2–255 characters")
+
+        parsed_date = None
+        try:
+            parsed_date = dt_date.fromisoformat(raw_date)
+        except ValueError:
+            row_errors.append("select a valid date")
+
+        if row_errors:
+            errors.append(f"Expense #{row_num}: {', '.join(row_errors)}.")
+        else:
+            valid_rows.append(
+                {
+                    "amount": parsed_amount,
+                    "category": raw_cat,
+                    "description": raw_desc,
+                    "transaction_date": parsed_date,
+                }
+            )
+
+    return valid_rows, submitted_rows, errors
+
+
 @expense_bp.route("/add", methods=["GET", "POST"])
 @login_required
 def add():
-    """Create a new expense record for the currently logged-in user."""
+    """Create one or multiple expense records for the currently logged-in user."""
     form = ExpenseForm()
-    if form.validate_on_submit():
-        try:
-            expense_service.add_expense(
-                user_id=session["user_id"],
-                amount=form.amount.data,
-                category=form.category.data,
-                description=form.description.data,
-                transaction_date=form.transaction_date.data,
+    extra_rows = []
+    if request.method == "POST":
+        extra_valid, extra_rows, extra_errors = _parse_extra_rows()
+        if len(extra_rows) > 24:
+            flash("You can add up to 25 expenses at a time.", "danger")
+            return (
+                render_template(
+                    "expenses/add.html",
+                    form=form,
+                    categories=CATEGORIES,
+                    extra_rows=extra_rows[:24],
+                ),
+                400,
             )
-            flash("Expense added successfully!", "success")
-            return redirect(url_for("dashboard.index"))
-        except ValueError as exc:
-            flash(str(exc), "danger")
-            return render_template("expenses/add.html", form=form), 400
 
-    status = 400 if request.method == "POST" else 200
-    return render_template("expenses/add.html", form=form), status
+        primary_ok = form.validate_on_submit()
+        if primary_ok and not extra_errors:
+            try:
+                user_id = session["user_id"]
+                all_items = [
+                    {
+                        "amount": form.amount.data,
+                        "category": form.category.data,
+                        "description": form.description.data,
+                        "transaction_date": form.transaction_date.data,
+                    }
+                ] + extra_valid
+                for item in all_items:
+                    expense_service.add_expense(
+                        user_id=user_id,
+                        amount=item["amount"],
+                        category=item["category"],
+                        description=item["description"],
+                        transaction_date=item["transaction_date"],
+                    )
+                count = len(all_items)
+                if count == 1:
+                    flash("Expense added successfully!", "success")
+                else:
+                    from app.models import audit_model
+
+                    audit_model.log_event(
+                        user_id,
+                        "expenses.batch_added",
+                        f"Added {count} expenses in one batch",
+                    )
+                    flash(f"Added {count} expenses successfully!", "success")
+                return redirect(url_for("dashboard.index"))
+            except ValueError as exc:
+                flash(str(exc), "danger")
+                return (
+                    render_template(
+                        "expenses/add.html",
+                        form=form,
+                        categories=CATEGORIES,
+                        extra_rows=extra_rows,
+                    ),
+                    400,
+                )
+
+        for err_msg in extra_errors:
+            flash(err_msg, "danger")
+        return (
+            render_template(
+                "expenses/add.html",
+                form=form,
+                categories=CATEGORIES,
+                extra_rows=extra_rows,
+            ),
+            400,
+        )
+
+    return render_template(
+        "expenses/add.html",
+        form=form,
+        categories=CATEGORIES,
+        extra_rows=extra_rows,
+    )
 
 
 @expense_bp.route("/history")
