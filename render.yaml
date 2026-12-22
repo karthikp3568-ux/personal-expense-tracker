@@ -1,0 +1,35 @@
+# Render Infrastructure-as-Code Blueprint for Personal Expense Tracker
+# Note: Connect a managed MySQL 8 database (e.g., Aiven, Railway, PlanetScale, or
+# AWS RDS) and supply DB_* credentials in the Render dashboard environment settings.
+# Set autoDeploy: false if you trigger deploys exclusively from .github/workflows/cd.yml
+# via the RENDER_DEPLOY_HOOK_URL GitHub Secret.
+
+services:
+  - type: web
+    name: personal-expense-tracker
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      - key: FLASK_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: CURRENCY_SYMBOL
+        value: "₹"
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "3306"
+      - key: DB_NAME
+        value: personal_expense_tracker
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: MAIL_SUPPRESS_SEND
+        value: "true"

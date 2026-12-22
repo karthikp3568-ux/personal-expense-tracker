@@ -189,17 +189,28 @@ git push -u origin main
 
 ## CI/CD Pipeline (GitHub Actions)
 
-The workflow in `.github/workflows/ci.yml` runs automatically on pushes and pull requests:
+### Continuous Integration — `.github/workflows/ci.yml`
+Runs automatically on pushes and pull requests (`main`, `master`, `develop`, and `demo/**`):
+
+```text
+Developer -> Git Push -> GitHub Repo -> GitHub Actions -> Build (deps + flake8) -> Automated Testing (Pytest + MySQL 8) -> Docker Image Build (/health smoke + GHCR) -> CD Deployment
+```
 
 1. **Checkout & Python 3.12 Setup** with pip dependency caching.
 2. **Code Quality Checks** via `flake8`.
 3. **Real MySQL 8.0 Service Container** initialized from `database/schema.sql`.
-4. **Automated Tests** via `pytest` with coverage report.
+4. **Automated Tests** via `pytest` with coverage XML and JUnit report artifact (`pytest-reports`).
 5. **Application Validation** verifying app factory & route registration.
 6. **Docker Build & Smoke Test** validating `docker-compose.yml`, building the image, and probing `/health`.
-7. **Conditional Image Publishing** to **GitHub Container Registry (GHCR)** *only* on pushes to `main` when `GITHUB_TOKEN` permissions are available.
+7. **Conditional Image Publishing** to **GitHub Container Registry (GHCR)** on pushes to `main`.
 
-> **Deployment Note:** This repository configures automated build, test, and optional container image publishing to GHCR. It does not claim automatic cloud hosting deployment until a target cloud platform (e.g., Render, Railway, AWS ECS, or Azure App Service) and deployment secrets are configured.
+### Continuous Deployment — `.github/workflows/cd.yml`
+Triggered automatically via `workflow_run` **only after CI succeeds on `main`** (never deploys failing code):
+- **Option A (Render Blueprint — `render.yaml`):** Set `RENDER_DEPLOY_HOOK_URL` in GitHub Secrets.
+- **Option B (VPS / SSH Docker Compose):** Set `DEPLOY_HOST`, `DEPLOY_USER`, and `DEPLOY_SSH_KEY` in GitHub Secrets.
+- Safely logs a dry-run notice if no hosting secrets are configured yet (does not fabricate deployments).
+
+See **[`docs/DEVOPS_GUIDE.md`](docs/DEVOPS_GUIDE.md)** for step-by-step Windows/PowerShell instructions covering Git branching, Docker persistence testing (`scripts/verify_docker.ps1`), failing CI demos, CD setup, and report screenshot capture.
 
 ---
 
