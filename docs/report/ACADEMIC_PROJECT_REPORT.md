@@ -1,4 +1,4 @@
-# PERSONAL EXPENSE TRACKER
+# PERSONAL EXPENSE TRACKER: DESIGN AND DEPLOYMENT USING DOCKER AND GITHUB ACTIONS CI/CD PIPELINE
 
 ## A DevOps Mini Project Report
 
@@ -10,8 +10,8 @@
 
 ### 1. Cover Page
 
-- **Title:** PERSONAL EXPENSE TRACKER
-- **Subtitle:** A Full-Stack Financial Management Web Application with Docker Containerization and GitHub Actions CI/CD
+- **Title:** Personal Expense Tracker: Design and Deployment Using Docker and GitHub Actions CI/CD Pipeline
+- **Subtitle:** Full-Stack Financial Management Demonstrating Automated Testing, Containerization, and Continuous Delivery
 - **Degree:** Bachelor of Engineering / Bachelor of Technology in Computer Science and Engineering
 - **Course:** DevOps Mini Project
 - **Submitted by:** `[Student Name]` (`[USN / Roll Number]`)
@@ -300,9 +300,9 @@ Automated tests under `tests/` use `pytest` and Flask's test client covering reg
 Local deployment executes deterministically via `docker compose up --build -d` (see **Figure 11**). Database records persist across container restarts in the `mysql_data` volume. Cloud deployment is intentionally not claimed until a cloud host and deployment credentials are configured.
 
 ### 4.16 CI/CD Pipeline
-`.github/workflows/ci.yml` defines two jobs triggered on push and pull requests:
-1. **`lint-and-test`:** Python 3.12 setup, dependency installation, `flake8` linting, real `mysql:8.0` service container initialized from `database/schema.sql`, `pytest` with coverage, and app route validation.
-2. **`docker-build`:** `docker compose config --quiet`, Buildx image build, `/health` smoke check inside a running container, and conditional publishing to **GitHub Container Registry (GHCR)** only on pushes to `main` when `GITHUB_TOKEN` is present.
+Two chained GitHub Actions workflows implement full CI/CD automation:
+1. **Continuous Integration (`.github/workflows/ci.yml`):** Triggered on push/PR to `main`, `master`, `develop`, and `demo/**`. Runs `build-and-test` (Python 3.12, `flake8`, real `mysql:8.0` service initialized from `database/schema.sql`, `pytest` with coverage/JUnit artifacts, route check) followed by `docker-build` (`docker compose config`, Buildx build, `/health` smoke test, and GHCR publish on `main`).
+2. **Continuous Deployment (`.github/workflows/cd.yml`):** Triggered via `workflow_run` **only after CI passes on `main`** (plus manual `workflow_dispatch`). Reads GitHub Secrets to trigger either a **Render** Docker deploy hook (`render.yaml` + `RENDER_DEPLOY_HOOK_URL`) or an **SSH Docker Compose** rollout (`DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`). When secrets are absent, it logs a safe dry-run notice rather than claiming an unconfigured deployment.
 
 ### 4.17 Database Dictionary
 
