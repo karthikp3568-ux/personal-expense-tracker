@@ -92,37 +92,43 @@
 </div>
 
 <!-- Month-End Forecast KPI Strip -->
+{% set spend_so_far = forecast.get('spend_so_far', forecast.get('spent_so_far', 0))|float %}
+{% set days_elapsed = forecast.get('days_elapsed', 1)|int %}
+{% set days_in_month = forecast.get('days_in_month', 30)|int %}
+{% set projected = forecast.get('blended_forecast', forecast.get('linear_projection', 0))|float %}
+{% set daily_rate = (spend_so_far / days_elapsed) if days_elapsed > 0 else 0 %}
+{% set trend_pct = forecast.get('trend_pct', 0)|float %}
 <div class="row g-3 g-lg-4 mb-4">
     <div class="col-12 col-sm-6 col-xl-3">
         <div class="kpi-card">
             <div class="kpi-label">Spent So Far</div>
-            <div class="kpi-value">{{ (forecast.get('spent_so_far', forecast.get('current_spend', 0)))|currency }}</div>
-            <div class="kpi-meta">Day {{ forecast.get('day_of_month', forecast.get('days_elapsed', '—')) }} of {{ forecast.get('days_in_month', '—') }}</div>
+            <div class="kpi-value">{{ spend_so_far|currency }}</div>
+            <div class="kpi-meta">Day {{ days_elapsed }} of {{ days_in_month }}</div>
         </div>
     </div>
     <div class="col-12 col-sm-6 col-xl-3">
         <div class="kpi-card">
             <div class="kpi-label">Projected Month-End</div>
-            <div class="kpi-value text-primary">{{ (forecast.get('projected_total', forecast.get('projected_month_end', 0)))|currency }}</div>
-            <div class="kpi-meta">Run-rate forecast for this month</div>
+            <div class="kpi-value text-primary">{{ projected|currency }}</div>
+            <div class="kpi-meta">Blended linear + 3-mo forecast</div>
         </div>
     </div>
     <div class="col-12 col-sm-6 col-xl-3">
         <div class="kpi-card">
             <div class="kpi-label">Daily Burn Rate</div>
-            <div class="kpi-value">{{ (forecast.get('daily_average', forecast.get('daily_burn_rate', 0)))|currency }}</div>
-            <div class="kpi-meta">Average spend per active day</div>
+            <div class="kpi-value">{{ daily_rate|currency }}</div>
+            <div class="kpi-meta">Average spend per day this month</div>
         </div>
     </div>
     <div class="col-12 col-sm-6 col-xl-3">
         <div class="kpi-card">
-            <div class="kpi-label">Forecast Confidence</div>
-            <div class="kpi-value text-capitalize" style="font-size: 1.35rem;">{{ forecast.get('confidence', 'Moderate') }}</div>
+            <div class="kpi-label">3-Month Average</div>
+            <div class="kpi-value">{{ (forecast.get('weighted_avg_3m', 0))|currency }}</div>
             <div class="kpi-meta">
-                {% if forecast.get('delta_vs_last_month') is not none %}
-                    {{ '%+.1f'|format(forecast.get('delta_vs_last_month', 0)|float) }}% vs last month
+                {% if trend_pct != 0 %}
+                    {{ '%+.1f'|format(trend_pct) }}% projected vs 3-mo avg
                 {% else %}
-                    Based on current-month velocity
+                    Steady spending trajectory
                 {% endif %}
             </div>
         </div>
