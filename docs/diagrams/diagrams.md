@@ -279,24 +279,41 @@ flowchart TB
 
 ---
 
-### Figure 10: GitHub Actions CI/CD Pipeline
+### Figure 10: End-to-End CI/CD Pipeline Architecture
 
 ```mermaid
 flowchart LR
-    Trigger["Push / PR<br/>(main, master, develop)"] --> Checkout["Checkout Code &<br/>Setup Python 3.12"]
-    Checkout --> Install["Install Dependencies<br/>(requirements-dev.txt)"]
-    Install --> Lint["Flake8 Linting"]
-    Lint --> MySQLSvc["Start MySQL 8.0 Service &<br/>Load database/schema.sql"]
-    MySQLSvc --> Pytest["Run pytest + Coverage"]
-    Pytest --> Validate["Validate Flask App & Routes"]
-    Validate --> ComposeChk["Validate docker-compose.yml"]
-    ComposeChk --> BuildImg["Build Docker Image &<br/>Smoke Check /health"]
-    BuildImg --> Gate{"Push to main +<br/>GITHUB_TOKEN?"}
-    Gate -- "Yes" --> Publish["Push Image to GHCR"]
-    Gate -- "No" --> Done["Pipeline Complete (CI Only)"]
+    Dev["Developer<br/>(VS Code)"] --> Push["Git Push<br/>(main / PR)"]
+    Push --> Repo["GitHub Repository<br/>(Branches & Secrets)"]
+    Repo --> GHA["GitHub Actions<br/>(ci.yml & cd.yml)"]
+    GHA --> Build["Build<br/>(Python 3.12 + deps + flake8)"]
+    Build --> Test["Automated Testing<br/>(Pytest + MySQL 8.0 Service)"]
+    Test --> Docker["Docker Image Build<br/>(Buildx + /health smoke + GHCR)"]
+    Docker --> Deploy["Deployment<br/>(Render Hook / SSH Compose)"]
 ```
 
-**Explanation:** Illustrates the two-job GitHub Actions workflow (`lint-and-test` followed by `docker-build`) enforcing quality gates before optional GHCR publication.
+**Explanation:** Depicts the complete automated DevOps delivery chain from developer commit through source control, CI build, automated MySQL-backed testing, Docker image packaging, and secret-protected continuous deployment.
+
+---
+
+### Figure 10b: Detailed GitHub Actions CI/CD Workflow
+
+```mermaid
+flowchart LR
+    Trigger["Push / PR<br/>(main, develop, demo/**)"] --> Lint["Flake8 Lint"]
+    Lint --> MySQLSvc["Start MySQL 8.0 Service &<br/>Load database/schema.sql"]
+    MySQLSvc --> Pytest["Run pytest + JUnit/Coverage"]
+    Pytest --> Pass{"CI Tests<br/>Passed?"}
+    Pass -- "No" --> Fail["Fail Fast (Red X)<br/>Skip Docker & Deploy"]
+    Pass -- "Yes" --> BuildImg["Build Docker Image &<br/>Smoke Check /health"]
+    BuildImg --> Gate{"Push to main?"}
+    Gate -- "No" --> Done["CI Complete"]
+    Gate -- "Yes" --> Publish["Publish Image to GHCR"]
+    Publish --> CD["cd.yml (workflow_run)<br/>Detect GitHub Secrets"]
+    CD --> Target["Deploy via Render Hook<br/>or SSH Docker Compose"]
+```
+
+**Explanation:** Shows the fail-fast quality gate inside `ci.yml` (preventing broken code from reaching Docker build or deployment) and the chained `cd.yml` workflow triggered via `workflow_run` only on successful `main` builds.
 
 ---
 
