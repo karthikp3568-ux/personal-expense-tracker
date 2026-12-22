@@ -5,7 +5,7 @@ from flask import Flask, jsonify, render_template, session
 from flask_mail import Mail
 from flask_wtf.csrf import CSRFError, CSRFProtect
 from config import get_config
-from app.constants import CATEGORY_COLORS, CATEGORY_ICONS
+from app.constants import CATEGORY_COLORS, CATEGORY_ICONS, INCOME_ICONS
 from app import db as db_module
 from app.models import user_model
 
@@ -55,6 +55,7 @@ def create_app(config_name=None, config_override=None):
             "current_user": current_user,
             "category_icons": CATEGORY_ICONS,
             "category_colors": CATEGORY_COLORS,
+            "income_icons": INCOME_ICONS,
         }
 
     # Security response headers
@@ -70,15 +71,31 @@ def create_app(config_name=None, config_override=None):
     # Register blueprints
     from app.routes.analytics_routes import analytics_bp
     from app.routes.auth_routes import auth_bp
+    from app.routes.budget_routes import budget_bp
     from app.routes.dashboard_routes import dashboard_bp
     from app.routes.expense_routes import expense_bp
+    from app.routes.goal_routes import goal_bp
+    from app.routes.income_routes import income_bp
+    from app.routes.insights_routes import insights_bp
     from app.routes.main_routes import main_bp
+    from app.routes.ops_routes import ops_bp, register_metrics_hooks
+    from app.routes.recurring_routes import recurring_bp
+    from app.routes.transfer_routes import transfer_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(expense_bp)
+    app.register_blueprint(transfer_bp)
     app.register_blueprint(analytics_bp)
+    app.register_blueprint(budget_bp)
+    app.register_blueprint(income_bp)
+    app.register_blueprint(recurring_bp)
+    app.register_blueprint(goal_bp)
+    app.register_blueprint(insights_bp)
+    app.register_blueprint(ops_bp)
+
+    register_metrics_hooks(app)
 
     # Health check endpoint for Docker & CI readiness probes
     @app.route("/health")
