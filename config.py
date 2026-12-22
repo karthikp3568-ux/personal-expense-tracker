@@ -13,6 +13,15 @@ def _as_bool(value, default=False):
     return str(value).strip().lower() in {"1", "true", "yes", "on"}
 
 
+# Public placeholder values that must never sign production sessions
+INSECURE_SECRET_KEYS = {
+    "",
+    "dev-only-change-me-in-production",
+    "change-this-secret-key-in-dot-env",
+    "change-this-to-a-long-random-secret-key",
+}
+
+
 class BaseConfig:
     """Shared base configuration across all environments."""
 
@@ -23,6 +32,8 @@ class BaseConfig:
     MAX_CONTENT_LENGTH = int(os.environ.get("MAX_CONTENT_LENGTH", str(8 * 1024 * 1024)))
     METRICS_TOKEN = os.environ.get("METRICS_TOKEN") or None
     DEMO_LOGIN_ENABLED = _as_bool(os.environ.get("DEMO_LOGIN_ENABLED"), True)
+
+    REQUIRE_SECURE_SECRET_KEY = False
 
     # Session hardening
     SESSION_COOKIE_HTTPONLY = True
@@ -95,6 +106,8 @@ class ProductionConfig(BaseConfig):
     DEBUG = False
     TESTING = False
     SESSION_COOKIE_SECURE = _as_bool(os.environ.get("SESSION_COOKIE_SECURE"), True)
+    DEMO_LOGIN_ENABLED = _as_bool(os.environ.get("DEMO_LOGIN_ENABLED"), False)
+    REQUIRE_SECURE_SECRET_KEY = True
 
 
 CONFIG_MAP = {

@@ -105,7 +105,13 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: 4. Validate docker-compose configuration
-        run: docker compose config --quiet
+        env:
+          SECRET_KEY: ci-compose-secret-key
+          DB_PASSWORD: ci_password
+          MYSQL_ROOT_PASSWORD: ci_root_password
+        run: |
+          docker compose config --quiet
+          docker compose -f docker-compose.yml -f docker-compose.monitoring.yml config --quiet
 
       - name: 5. Build Docker image
         uses: docker/build-push-action@v6

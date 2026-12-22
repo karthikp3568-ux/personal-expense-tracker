@@ -4,10 +4,10 @@ services:
     container_name: expense_tracker_mysql
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_dev_password_change_me}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
       MYSQL_DATABASE: ${DB_NAME:-personal_expense_tracker}
       MYSQL_USER: ${DB_USER:-expense_user}
-      MYSQL_PASSWORD: ${DB_PASSWORD:-expense_dev_password_change_me}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
     volumes:
       - mysql_data:/var/lib/mysql
       - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
@@ -31,13 +31,15 @@ services:
         condition: service_healthy
     environment:
       FLASK_ENV: ${FLASK_ENV:-production}
-      SECRET_KEY: ${SECRET_KEY:-change-this-secret-key-in-dot-env}
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+      DEMO_LOGIN_ENABLED: ${DEMO_LOGIN_ENABLED:-false}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
       CURRENCY_SYMBOL: ${CURRENCY_SYMBOL:-₹}
       DB_HOST: db
       DB_PORT: 3306
       DB_NAME: ${DB_NAME:-personal_expense_tracker}
       DB_USER: ${DB_USER:-expense_user}
-      DB_PASSWORD: ${DB_PASSWORD:-expense_dev_password_change_me}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       DB_CONNECT_RETRIES: ${DB_CONNECT_RETRIES:-15}
       DB_CONNECT_RETRY_DELAY: ${DB_CONNECT_RETRY_DELAY:-2}
       WAIT_FOR_DB_ON_START: "true"
