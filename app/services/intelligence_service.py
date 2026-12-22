@@ -21,10 +21,12 @@ from app.models import (
 
 
 def _cur():
-    """Return configured currency symbol from Flask app config, defaulting to INR."""
+    """Return user's active currency symbol (session -> app config -> INR default)."""
     try:
-        from flask import current_app, has_app_context
+        from flask import current_app, has_app_context, has_request_context, session
 
+        if has_request_context() and session.get("currency_symbol"):
+            return session["currency_symbol"]
         return current_app.config.get("CURRENCY_SYMBOL", "₹") if has_app_context() else "₹"
     except Exception:
         return "₹"

@@ -83,8 +83,7 @@ jobs:
             git pull origin main
             docker compose pull || true
             docker compose up -d --build
-            sleep 8
-            curl -fsS http://127.0.0.1:${{ secrets.APP_PORT || 5000 }}/health
+            curl -fsS --retry 12 --retry-delay 3 --retry-connrefused http://127.0.0.1:${{ secrets.APP_PORT || 5000 }}/health
 
       - name: 3c. Skip deployment safely when no hosting secrets are configured
         if: >-

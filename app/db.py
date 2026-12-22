@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 
 
 def _connect_kwargs(config):
-    return {
+    kwargs = {
         "host": config["DB_HOST"],
         "port": config["DB_PORT"],
         "user": config["DB_USER"],
@@ -21,6 +21,9 @@ def _connect_kwargs(config):
         "autocommit": False,
         "connect_timeout": 5,
     }
+    if config.get("DB_SSL_CA"):
+        kwargs["ssl"] = {"ca": config["DB_SSL_CA"]}
+    return kwargs
 
 
 def get_db():

@@ -138,21 +138,31 @@ def _generate_subscription_alerts(user_id, today, symbol):
         if raw_renewal is None:
             continue
         renewal = _as_date(raw_renewal)
-        if not (today <= renewal <= cutoff):
+        if renewal > cutoff:
             continue
 
         days_until = (renewal - today).days
         name = sub.get("name", "Subscription")
         price = _fmt_money(sub.get("price"), symbol)
-        severity = "warning" if days_until <= 2 else "info"
-        when = (
-            "today"
-            if days_until == 0
-            else f"in {days_until} day{'' if days_until == 1 else 's'}"
-        )
-        title = f"Subscription Renewal: {name}"
-        msg = f"{name} ({price}, {sub.get('billing_cycle')}) renews {when} on {renewal.isoformat()}."
-        dedup_key = f"subscription:{sub['id']}:{renewal.isoformat()}"
+        if days_until < 0:
+            days_late = abs(days_until)
+            severity = "danger"
+            title = f"Overdue Subscription: {name}"
+            msg = (
+                f"{name} ({price}, {sub.get('billing_cycle')}) was due "
+                f"{days_late} day{'' if days_late == 1 else 's'} ago on {renewal.isoformat()}."
+            )
+            dedup_key = f"subscription:{sub['id']}:{renewal.isoformat()}:overdue"
+        else:
+            severity = "warning" if days_until <= 2 else "info"
+            when = (
+                "today"
+                if days_until == 0
+                else f"in {days_until} day{'' if days_until == 1 else 's'}"
+            )
+            title = f"Subscription Renewal: {name}"
+            msg = f"{name} ({price}, {sub.get('billing_cycle')}) renews {when} on {renewal.isoformat()}."
+            dedup_key = f"subscription:{sub['id']}:{renewal.isoformat()}"
         notif_id = notification_model.create_notification(
             user_id=user_id,
             notif_type="subscription",

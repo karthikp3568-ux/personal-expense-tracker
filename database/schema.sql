@@ -1,5 +1,5 @@
 -- =============================================================================
--- Personal Expense Tracker v2.0 - MySQL Database Initialization Script
+-- Personal Expense Tracker v3.0 - MySQL Database Initialization Script
 -- Database : personal_expense_tracker
 -- Engine   : InnoDB (ACID transactions & foreign-key integrity)
 -- Charset  : utf8mb4 / utf8mb4_unicode_ci
