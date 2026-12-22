@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Smart Personal Finance{% endblock %}
+
+{% block public_content %}
+<section class="hero-section">
+    <div class="container">
+        <div class="row align-items-center g-5">
+            <div class="col-lg-6">
+                <div class="hero-badge mb-3">
+                    <i class="bi bi-shield-check"></i>
+                    Secure &bull; MySQL-Backed &bull; Docker Ready
+                </div>
+                <h1 class="hero-title mb-3">
+                    Take control of your daily spending with <span style="color: var(--pet-primary);">clarity.</span>
+                </h1>
+                <p class="lead text-muted mb-4">
+                    Record expenses, organize transactions across categories, monitor monthly and yearly budgets, and uncover spending patterns with interactive analytics.
+                </p>
+                <div class="d-flex flex-wrap gap-3">
+                    <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg px-4 d-inline-flex align-items-center gap-2 shadow-sm">
+                        <span>Create Free Account</span>
+                        <i class="bi bi-arrow-right"></i>
+                    </a>
+                    <a href="{{ url_for('auth.login') }}" class="btn btn-outline-secondary btn-lg px-4 bg-white">
+                        Sign In
+                    </a>
+                </div>
+                <div class="d-flex flex-wrap gap-4 mt-4 pt-2 text-muted small fw-medium">
+                    <span><i class="bi bi-check-circle-fill text-success me-1"></i> Encrypted passwords</span>
+                    <span><i class="bi bi-check-circle-fill text-success me-1"></i> Interactive charts</span>
+                    <span><i class="bi bi-check-circle-fill text-success me-1"></i> Private user isolation</span>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="hero-preview-card">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div>
+                            <div class="small text-muted fw-semibold text-uppercase">Application Highlights</div>
+                            <h2 class="h5 fw-bold mb-0">Built for Everyday Financial Tracking</h2>
+                        </div>
+                        <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-2">Live MySQL</span>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-6">
+                            <div class="p-3 rounded-3 bg-light border">
+                                <div class="small text-muted">Modules Included</div>
+                                <div class="h4 fw-bold mb-0 mt-1 text-primary">7 Core</div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="p-3 rounded-3 bg-light border">
+                                <div class="small text-muted">Expense Categories</div>
+                                <div class="h4 fw-bold mb-0 mt-1" style="color: var(--pet-accent);">9 Preset</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="d-flex flex-column gap-2">
+                        <div class="p-2 px-3 rounded-3 border d-flex justify-content-between align-items-center">
+                            <span class="small fw-medium"><i class="bi bi-pie-chart text-primary me-2"></i>Category-Wise Breakdown</span>
+                            <span class="badge text-bg-light">Chart.js</span>
+                        </div>
+                        <div class="p-2 px-3 rounded-3 border d-flex justify-content-between align-items-center">
+                            <span class="small fw-medium"><i class="bi bi-funnel text-success me-2"></i>Filter, Search &amp; Pagination</span>
+                            <span class="badge text-bg-light">SQL</span>
+                        </div>
+                        <div class="p-2 px-3 rounded-3 border d-flex justify-content-between align-items-center">
+                            <span class="small fw-medium"><i class="bi bi-box-seam text-warning me-2"></i>Docker Compose &amp; CI/CD</span>
+                            <span class="badge text-bg-light">DevOps</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section id="features" class="py-5 bg-white border-top">
+    <div class="container py-3">
+        <div class="text-center mx-auto mb-5" style="max-width: 640px;">
+            <h2 class="fw-bold h1 mb-2">Everything you need to track spending</h2>
+            <p class="text-muted mb-0">A complete full-stack web application engineered with security, clean architecture, and reproducible DevOps automation.</p>
+        </div>
+        <div class="row g-4">
+            <div class="col-md-6 col-lg-4">
+                <div class="pet-card pet-card-hover p-4 h-100">
+                    <div class="feature-icon kpi-icon-blue"><i class="bi bi-wallet2"></i></div>
+                    <h3 class="h5 fw-bold">Fast Expense Logging</h3>
+                    <p class="text-muted small mb-0">Add daily expenses across 9 predefined categories with instant server-side validation and decimal precision.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="pet-card pet-card-hover p-4 h-100">
+                    <div class="feature-icon kpi-icon-teal"><i class="bi bi-graph-up-arrow"></i></div>
+                    <h3 class="h5 fw-bold">Interactive Analytics</h3>
+                    <p class="text-muted small mb-0">Explore category pies, monthly bars, daily spending lines, and year-over-year comparisons computed directly from MySQL.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="pet-card pet-card-hover p-4 h-100">
+                    <div class="feature-icon kpi-icon-purple"><i class="bi bi-search"></i></div>
+                    <h3 class="h5 fw-bold">Smart History &amp; Filters</h3>
+                    <p class="text-muted small mb-0">Search by description, filter by month, year, or category, sort by date or amount, and browse paginated records.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="pet-card pet-card-hover p-4 h-100">
+                    <div class="feature-icon kpi-icon-amber"><i class="bi bi-lock"></i></div>
+                    <h3 class="h5 fw-bold">Security First</h3>
+                    <p class="text-muted small mb-0">Salted password hashing, CSRF tokens, parameterized SQL queries, session hardening, and strict per-user data isolation.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="pet-card pet-card-hover p-4 h-100">
+                    <div class="feature-icon kpi-icon-blue"><i class="bi bi-envelope-check"></i></div>
+                    <h3 class="h5 fw-bold">Password Reset Flow</h3>
+                    <p class="text-muted small mb-0">Recover account access securely using cryptographically signed, time-limited reset tokens sent via Flask-Mail.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="pet-card pet-card-hover p-4 h-100">
+                    <div class="feature-icon kpi-icon-teal"><i class="bi bi-gear-wide-connected"></i></div>
+                    <h3 class="h5 fw-bold">Docker &amp; CI/CD Ready</h3>
+                    <p class="text-muted small mb-0">Containerized Flask + MySQL 8 stack with persistent volumes, health checks, automated pytest suite, and GitHub Actions.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<footer class="py-4 bg-light border-top text-center text-muted small">
+    <div class="container">
+        <span>&copy; {{ app_name }} &mdash; DevOps Mini Project &bull; Built with Python, Flask, MySQL &amp; Docker</span>
+    </div>
+</footer>
+{% endblock %}

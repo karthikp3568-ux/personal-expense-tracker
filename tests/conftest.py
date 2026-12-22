@@ -1,0 +1,251 @@
+"""Pytest fixtures for Personal Expense Tracker.
+
+Defaults to real MySQL 8 (matching Docker & GitHub Actions CI).
+When running locally without a MySQL server or Docker daemon, set
+TEST_DB_BACKEND=sqlite explicitly to exercise full Flask routes, WTForms,
+auth, CRUD, SQL aggregations, and security checks against an isolated
+file-backed SQLite database strictly inside the test harness.
+"""
+
+import os
+import re
+import sqlite3
+from datetime import date, datetime
+import pymysql
+import pytest
+from app import create_app
+from app import db as db_module
+
+BACKEND = os.environ.get("TEST_DB_BACKEND", "mysql").strip().lower()
+
+SQLITE_SCHEMA = """
+PRAGMA foreign_keys = ON;
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    first_name TEXT NOT NULL,
+    last_name TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE,
+    username TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS transactions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    amount NUMERIC(12, 2) NOT NULL CHECK (amount > 0),
+    category TEXT NOT NULL CHECK (category IN (
+        'Miscellaneous', 'Food', 'Transportation', 'Groceries',
+        'Clothing', 'Household', 'Rent', 'Bills and Taxes', 'Vacations'
+    )),
+    description TEXT NOT NULL,
+    transaction_date DATE NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+"""
+
+
+def _translate_sql(query):
+    """Translate MySQL parameterized placeholders & date funcs for SQLite test mode."""
+    translated = query.replace("%s", "?")
+    translated = re.sub(
+        r"\bYEAR\(([^)]+)\)", r"CAST(strftime('%Y', \1) AS INTEGER)", translated
+    )
+    translated = re.sub(
+        r"\bMONTH\(([^)]+)\)", r"CAST(strftime('%m', \1) AS INTEGER)", translated
+    )
+    translated = re.sub(
+        r"\bDAY\(([^)]+)\)", r"CAST(strftime('%d', \1) AS INTEGER)", translated
+    )
+    return translated
+
+
+def _normalize_row(row_dict):
+    """Convert SQLite date/timestamp strings into Python date/datetime objects."""
+    if row_dict is None:
+        return None
+    normalized = {}
+    for key, val in row_dict.items():
+        if key in {"transaction_date", "first_tx_date", "last_tx_date"} and isinstance(
+            val, str
+        ):
+            normalized[key] = date.fromisoformat(val[:10])
+        elif key in {"created_at", "updated_at"} and isinstance(val, str):
+            try:
+                normalized[key] = datetime.fromisoformat(val.replace("Z", ""))
+            except ValueError:
+                normalized[key] = val
+        else:
+            normalized[key] = val
+    return normalized
+
+
+class _SQLiteCursorWrapper:
+    def __init__(self, conn):
+        self._cursor = conn.cursor()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self._cursor.close()
+
+    def execute(self, query, params=()):
+        safe_params = tuple(
+            p.isoformat() if isinstance(p, date) else (float(p) if hasattr(p, "quantize") else p)
+            for p in params
+        )
+        try:
+            self._cursor.execute(_translate_sql(query), safe_params)
+        except sqlite3.IntegrityError as exc:
+            raise pymysql.err.IntegrityError(str(exc)) from exc
+        return self._cursor.rowcount
+
+    def fetchone(self):
+        row = self._cursor.fetchone()
+        return _normalize_row(dict(row)) if row is not None else None
+
+    def fetchall(self):
+        return [_normalize_row(dict(row)) for row in self._cursor.fetchall()]
+
+    @property
+    def lastrowid(self):
+        return self._cursor.lastrowid
+
+
+class _SQLiteConnWrapper:
+    def __init__(self, db_path):
+        self._conn = sqlite3.connect(db_path)
+        self._conn.row_factory = sqlite3.Row
+        self._conn.execute("PRAGMA foreign_keys = ON;")
+
+    def cursor(self):
+        return _SQLiteCursorWrapper(self._conn)
+
+    def commit(self):
+        self._conn.commit()
+
+    def rollback(self):
+        self._conn.rollback()
+
+    def close(self):
+        self._conn.close()
+
+
+@pytest.fixture()
+def app(tmp_path, monkeypatch):
+    """Create a fresh Flask test application with an isolated database."""
+    if BACKEND == "sqlite":
+        db_file = str(tmp_path / "test_expense_tracker.sqlite")
+        raw = sqlite3.connect(db_file)
+        raw.executescript(SQLITE_SCHEMA)
+        raw.commit()
+        raw.close()
+
+        from flask import g
+
+        def fake_get_db():
+            if "db" not in g:
+                g.db = _SQLiteConnWrapper(db_file)
+            return g.db
+
+        monkeypatch.setattr(db_module, "get_db", fake_get_db)
+        monkeypatch.setattr(db_module, "check_db_connection", lambda _app: True)
+
+        test_app = create_app(
+            "testing",
+            config_override={
+                "SECRET_KEY": "pytest-secret-key",
+                "WTF_CSRF_ENABLED": False,
+                "SERVER_NAME": "localhost",
+            },
+        )
+        yield test_app
+        return
+
+    # Real MySQL 8 testing backend (used in Docker & GitHub Actions CI)
+    test_app = create_app(
+        "testing",
+        config_override={
+            "SECRET_KEY": "pytest-secret-key",
+            "WTF_CSRF_ENABLED": False,
+            "SERVER_NAME": "localhost",
+        },
+    )
+    with test_app.app_context():
+        conn = db_module.get_db()
+        with conn.cursor() as cursor:
+            cursor.execute("SET FOREIGN_KEY_CHECKS = 0")
+            cursor.execute("TRUNCATE TABLE transactions")
+            cursor.execute("TRUNCATE TABLE users")
+            cursor.execute("SET FOREIGN_KEY_CHECKS = 1")
+        conn.commit()
+
+    yield test_app
+
+    with test_app.app_context():
+        conn = db_module.get_db()
+        with conn.cursor() as cursor:
+            cursor.execute("SET FOREIGN_KEY_CHECKS = 0")
+            cursor.execute("TRUNCATE TABLE transactions")
+            cursor.execute("TRUNCATE TABLE users")
+            cursor.execute("SET FOREIGN_KEY_CHECKS = 1")
+        conn.commit()
+
+
+@pytest.fixture()
+def client(app):
+    """Return a Flask test client."""
+    return app.test_client()
+
+
+@pytest.fixture()
+def register_and_login(client):
+    """Helper fixture to register a user and sign them in."""
+
+    def _helper(
+        first_name="Alice",
+        last_name="Smith",
+        email="alice@example.com",
+        username="alice",
+        password="Password123",
+    ):
+        client.post(
+            "/register",
+            data={
+                "first_name": first_name,
+                "last_name": last_name,
+                "email": email,
+                "username": username,
+                "password": password,
+                "confirm_password": password,
+            },
+            follow_redirects=True,
+        )
+        return client.post(
+            "/login",
+            data={"identifier": username, "password": password},
+            follow_redirects=True,
+        )
+
+    return _helper
+
+
+@pytest.fixture()
+def add_expense_record(client):
+    """Helper fixture to submit an expense via the real POST endpoint."""
+
+    def _helper(amount, category, description, tx_date=None):
+        return client.post(
+            "/expenses/add",
+            data={
+                "amount": str(amount),
+                "category": category,
+                "description": description,
+                "transaction_date": (tx_date or date.today()).isoformat(),
+            },
+            follow_redirects=True,
+        )
+
+    return _helper

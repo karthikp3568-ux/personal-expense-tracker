@@ -1,0 +1,71 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: expense_tracker_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_dev_password_change_me}
+      MYSQL_DATABASE: ${DB_NAME:-personal_expense_tracker}
+      MYSQL_USER: ${DB_USER:-expense_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-expense_dev_password_change_me}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    networks:
+      - expense_net
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: expense_tracker_web
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      FLASK_ENV: ${FLASK_ENV:-production}
+      SECRET_KEY: ${SECRET_KEY:-change-this-secret-key-in-dot-env}
+      CURRENCY_SYMBOL: ${CURRENCY_SYMBOL:-₹}
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-personal_expense_tracker}
+      DB_USER: ${DB_USER:-expense_user}
+      DB_PASSWORD: ${DB_PASSWORD:-expense_dev_password_change_me}
+      DB_CONNECT_RETRIES: ${DB_CONNECT_RETRIES:-15}
+      DB_CONNECT_RETRY_DELAY: ${DB_CONNECT_RETRY_DELAY:-2}
+      WAIT_FOR_DB_ON_START: "true"
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      MAIL_SERVER: ${MAIL_SERVER:-smtp.gmail.com}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USE_TLS: ${MAIL_USE_TLS:-true}
+      MAIL_USE_SSL: ${MAIL_USE_SSL:-false}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_DEFAULT_SENDER: ${MAIL_DEFAULT_SENDER:-noreply@expensetracker.local}
+      MAIL_SUPPRESS_SEND: ${MAIL_SUPPRESS_SEND:-true}
+      PASSWORD_RESET_MAX_AGE: ${PASSWORD_RESET_MAX_AGE:-1800}
+    ports:
+      - "${APP_PORT:-5000}:5000"
+    networks:
+      - expense_net
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=3)\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  mysql_data:
+    driver: local
+
+networks:
+  expense_net:
+    driver: bridge

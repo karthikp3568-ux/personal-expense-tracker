@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}Analytics{% endblock %}
+{% block page_heading %}Expense Analytics{% endblock %}
+{% block page_subheading %}Interactive charts computed directly from your MySQL transaction records{% endblock %}
+
+{% block content %}
+<!-- Analytics Filter Bar -->
+<div class="pet-card mb-4">
+    <div class="pet-card-body py-3">
+        <form id="analyticsFilterForm" method="GET" action="{{ url_for('analytics.index') }}" class="row g-3 align-items-end">
+            <div class="col-6 col-md-3">
+                <label class="form-label" for="analyticsYearSelect">Analysis Year</label>
+                <select id="analyticsYearSelect" name="year" class="form-select">
+                    {% for yr in available_years %}
+                        <option value="{{ yr }}" {% if yr == payload.selected_year %}selected{% endif %}>{{ yr }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label" for="analyticsMonthSelect">Daily Trend Month</label>
+                <select id="analyticsMonthSelect" name="month" class="form-select">
+                    {% for num, label in months %}
+                        <option value="{{ num }}" {% if num == payload.selected_month %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-md-6 d-flex justify-content-md-end gap-2">
+                <button type="submit" class="btn btn-primary btn-sm px-3">
+                    <i class="bi bi-arrow-repeat me-1"></i> Refresh Charts
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Summary Strip -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card">
+            <div class="kpi-label"><span class="js-selected-year">{{ payload.selected_year }}</span> Total</div>
+            <div id="anYearTotal" class="kpi-value">{{ payload.summary.year_total|currency }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card">
+            <div class="kpi-label"><span class="js-prev-year">{{ payload.previous_year }}</span> Total</div>
+            <div id="anPrevYearTotal" class="kpi-value">{{ payload.summary.prev_year_total|currency }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card">
+            <div class="kpi-label"><span class="js-selected-month">{{ payload.selected_month_name }}</span> Total</div>
+            <div id="anMonthTotal" class="kpi-value">{{ payload.summary.month_total|currency }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card">
+            <div class="kpi-label">Avg / Month</div>
+            <div id="anAvgMonthly" class="kpi-value">{{ payload.summary.avg_monthly|currency }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row 1: Category Pie + Monthly Bar -->
+<div class="row g-4 mb-4">
+    <div class="col-12 col-lg-5">
+        <div class="pet-card h-100">
+            <div class="pet-card-header">
+                <div>
+                    <h2 class="pet-card-title">Category-Wise Distribution</h2>
+                    <p class="pet-card-subtitle">Share of spending in <span class="js-selected-year">{{ payload.selected_year }}</span></p>
+                </div>
+            </div>
+            <div class="pet-card-body">
+                <div class="chart-container">
+                    <canvas id="categoryPieChart"></canvas>
+                </div>
+                <div id="categoryPieEmpty" class="empty-state d-none">
+                    <div class="empty-state-icon"><i class="bi bi-pie-chart"></i></div>
+                    <p class="small mb-0">No category data for this year yet.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-lg-7">
+        <div class="pet-card h-100">
+            <div class="pet-card-header">
+                <div>
+                    <h2 class="pet-card-title">Monthly Expense Breakdown</h2>
+                    <p class="pet-card-subtitle">Month-by-month totals for <span class="js-selected-year">{{ payload.selected_year }}</span></p>
+                </div>
+            </div>
+            <div class="pet-card-body">
+                <div class="chart-container">
+                    <canvas id="monthlyBarChart"></canvas>
+                </div>
+                <div id="monthlyBarEmpty" class="empty-state d-none">
+                    <div class="empty-state-icon"><i class="bi bi-bar-chart"></i></div>
+                    <p class="small mb-0">No monthly expenses found for this year.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row 2: Year vs Previous Year Comparison -->
+<div class="pet-card mb-4">
+    <div class="pet-card-header">
+        <div>
+            <h2 class="pet-card-title">Year-over-Year Comparison (<span class="js-selected-year">{{ payload.selected_year }}</span> vs <span class="js-prev-year">{{ payload.previous_year }}</span>)</h2>
+            <p class="pet-card-subtitle">Compare monthly spending patterns across consecutive years</p>
+        </div>
+    </div>
+    <div class="pet-card-body">
+        <div class="chart-container-lg">
+            <canvas id="yearComparisonChart"></canvas>
+        </div>
+        <div id="yearComparisonEmpty" class="empty-state d-none">
+            <div class="empty-state-icon"><i class="bi bi-bar-chart-steps"></i></div>
+            <p class="small mb-0">Record expenses in either year to compare monthly trends.</p>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row 3: Daily Line + Category Comparison -->
+<div class="row g-4">
+    <div class="col-12 col-lg-6">
+        <div class="pet-card h-100">
+            <div class="pet-card-header">
+                <div>
+                    <h2 class="pet-card-title">Daily Expense Trend</h2>
+                    <p class="pet-card-subtitle">Day-by-day spending in <span class="js-selected-month">{{ payload.selected_month_name }}</span> <span class="js-selected-year">{{ payload.selected_year }}</span></p>
+                </div>
+            </div>
+            <div class="pet-card-body">
+                <div class="chart-container">
+                    <canvas id="dailyLineChart"></canvas>
+                </div>
+                <div id="dailyLineEmpty" class="empty-state d-none">
+                    <div class="empty-state-icon"><i class="bi bi-graph-up"></i></div>
+                    <p class="small mb-0">No daily transactions recorded for the selected month.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-lg-6">
+        <div class="pet-card h-100">
+            <div class="pet-card-header">
+                <div>
+                    <h2 class="pet-card-title">Category Spending Comparison</h2>
+                    <p class="pet-card-subtitle"><span class="js-selected-year">{{ payload.selected_year }}</span> vs <span class="js-prev-year">{{ payload.previous_year }}</span> across categories</p>
+                </div>
+            </div>
+            <div class="pet-card-body">
+                <div class="chart-container">
+                    <canvas id="categoryComparisonChart"></canvas>
+                </div>
+                <div id="categoryComparisonEmpty" class="empty-state d-none">
+                    <div class="empty-state-icon"><i class="bi bi-distribute-horizontal"></i></div>
+                    <p class="small mb-0">No category totals available to compare yet.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script id="analyticsInitialData" type="application/json" data-currency="{{ currency_symbol }}">
+{{ payload|tojson }}
+</script>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/analytics.js') }}"></script>
+{% endblock %}

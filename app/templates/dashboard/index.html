@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page_heading %}Financial Dashboard{% endblock %}
+{% block page_subheading %}Overview for {{ data.current_month_label }}{% endblock %}
+
+{% block content %}
+<!-- KPI Summary Cards -->
+<div class="row g-3 g-lg-4 mb-4">
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">This Month</div>
+                    <div class="kpi-value">{{ data.month_total|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-blue"><i class="bi bi-calendar-month"></i></span>
+            </div>
+            <div class="kpi-meta">
+                <i class="bi bi-receipt me-1"></i> {{ data.month_tx_count }} transaction{{ '' if data.month_tx_count == 1 else 's' }} in {{ data.current_month_label }}
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">This Year ({{ data.current_year }})</div>
+                    <div class="kpi-value">{{ data.year_total|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-teal"><i class="bi bi-calendar-check"></i></span>
+            </div>
+            <div class="kpi-meta">
+                <i class="bi bi-graph-up me-1"></i> {{ data.year_tx_count }} transaction{{ '' if data.year_tx_count == 1 else 's' }} year-to-date
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">Total Transactions</div>
+                    <div class="kpi-value">{{ data.total_transactions }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-purple"><i class="bi bi-layers"></i></span>
+            </div>
+            <div class="kpi-meta">
+                <i class="bi bi-database-check me-1"></i> Recorded across all periods
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div class="text-truncate me-2">
+                    <div class="kpi-label">Top Category</div>
+                    <div class="kpi-value text-truncate" style="font-size: 1.35rem;">
+                        {{ data.top_category if data.top_category else 'No Data' }}
+                    </div>
+                </div>
+                <span class="kpi-icon kpi-icon-amber"><i class="bi bi-award"></i></span>
+            </div>
+            <div class="kpi-meta">
+                {% if data.top_category %}
+                    {{ data.top_category_amount|currency }} {% if data.top_category_is_current_month %}this month{% else %}overall{% endif %}
+                {% else %}
+                    Add an expense to see insights
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Overview Charts -->
+<div class="row g-3 g-lg-4 mb-4">
+    <div class="col-12 col-lg-7">
+        <div class="pet-card h-100">
+            <div class="pet-card-header">
+                <div>
+                    <h2 class="pet-card-title">Monthly Expense Overview</h2>
+                    <p class="pet-card-subtitle">Spending totals across {{ data.current_year }}</p>
+                </div>
+                <a href="{{ url_for('analytics.index') }}" class="btn btn-sm btn-light border">
+                    Full Analytics <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+            <div class="pet-card-body">
+                {% if data.year_total > 0 %}
+                    <div class="chart-container">
+                        <canvas id="dashboardMonthlyChart"></canvas>
+                    </div>
+                {% else %}
+                    <div class="empty-state">
+                        <div class="empty-state-icon"><i class="bi bi-bar-chart"></i></div>
+                        <h3 class="h6 fw-bold text-dark">No expenses logged for {{ data.current_year }} yet</h3>
+                        <p class="small mb-3">Once you add transactions, your monthly bar chart will appear here automatically.</p>
+                        <a href="{{ url_for('expenses.add') }}" class="btn btn-sm btn-primary">Add First Expense</a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-5">
+        <div class="pet-card h-100">
+            <div class="pet-card-header">
+                <div>
+                    <h2 class="pet-card-title">Category Breakdown</h2>
+                    <p class="pet-card-subtitle">Distribution for {{ data.current_month_label }}</p>
+                </div>
+            </div>
+            <div class="pet-card-body">
+                {% if data.category_chart.labels %}
+                    <div class="chart-container">
+                        <canvas id="dashboardCategoryChart"></canvas>
+                    </div>
+                {% else %}
+                    <div class="empty-state">
+                        <div class="empty-state-icon"><i class="bi bi-pie-chart"></i></div>
+                        <h3 class="h6 fw-bold text-dark">No spending recorded this month</h3>
+                        <p class="small mb-3">Track your daily expenses to visualize how your budget is distributed.</p>
+                        <a href="{{ url_for('expenses.add') }}" class="btn btn-sm btn-outline-primary">Record Expense</a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Transactions Table -->
+<div class="pet-card">
+    <div class="pet-card-header">
+        <div>
+            <h2 class="pet-card-title">Recent Transactions</h2>
+            <p class="pet-card-subtitle">Your latest recorded expenses</p>
+        </div>
+        <a href="{{ url_for('expenses.history') }}" class="btn btn-sm btn-light border">
+            View All History <i class="bi bi-arrow-right ms-1"></i>
+        </a>
+    </div>
+    {% if data.recent_transactions %}
+    <div class="table-responsive">
+        <table class="table pet-table mb-0">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Description</th>
+                    <th>Category</th>
+                    <th class="text-end">Amount</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for tx in data.recent_transactions %}
+                <tr>
+                    <td class="text-muted text-nowrap">{{ tx.transaction_date.strftime('%d %b %Y') }}</td>
+                    <td class="fw-medium">{{ tx.description }}</td>
+                    <td>
+                        <span class="category-badge">
+                            <span class="category-dot" style="background: {{ category_colors.get(tx.category, '#64748b') }};"></span>
+                            <i class="bi {{ category_icons.get(tx.category, 'bi-tag') }}"></i>
+                            {{ tx.category }}
+                        </span>
+                    </td>
+                    <td class="text-end amount-cell">{{ tx.amount|currency }}</td>
+                    <td class="text-end text-nowrap">
+                        <a href="{{ url_for('expenses.edit', transaction_id=tx.id) }}" class="btn btn-sm btn-light border me-1" title="Edit">
+                            <i class="bi bi-pencil"></i>
+                        </a>
+                        <button type="button"
+                                class="btn btn-sm btn-outline-danger"
+                                title="Delete"
+                                data-bs-toggle="modal"
+                                data-bs-target="#deleteExpenseModal"
+                                data-delete-url="{{ url_for('expenses.delete', transaction_id=tx.id) }}"
+                                data-expense-desc="{{ tx.description }}"
+                                data-expense-amount="{{ tx.amount|currency }}"
+                                data-next-url="{{ url_for('dashboard.index') }}">
+                            <i class="bi bi-trash3"></i>
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="pet-card-body">
+        <div class="empty-state">
+            <div class="empty-state-icon"><i class="bi bi-inbox"></i></div>
+            <h3 class="h6 fw-bold text-dark">Your transaction log is empty</h3>
+            <p class="small mb-3">Start recording expenses to populate your dashboard and analytics.</p>
+            <a href="{{ url_for('expenses.add') }}" class="btn btn-primary btn-sm">
+                <i class="bi bi-plus-lg me-1"></i> Add Your First Expense
+            </a>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<script id="dashboardChartData" type="application/json">
+{{ {
+    "currencySymbol": currency_symbol,
+    "currentYear": data.current_year,
+    "categoryChart": data.category_chart,
+    "monthlyChart": data.monthly_chart
+}|tojson }}
+</script>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

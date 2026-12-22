@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Sign In{% endblock %}
+
+{% block public_content %}
+<div class="auth-wrapper">
+    <div class="auth-card">
+        <div class="text-center mb-4">
+            <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="Logo" width="44" height="44" class="mb-2">
+            <h1 class="h4 fw-bold mb-1">Welcome back</h1>
+            <p class="text-muted small mb-0">Sign in to manage your personal expense tracker</p>
+        </div>
+
+        <form method="POST" action="{{ request.full_path if request.args.get('next') else url_for('auth.login') }}" novalidate>
+            {{ form.hidden_tag() }}
+            <div class="mb-3">
+                {{ form.identifier.label(class="form-label") }}
+                {{ form.identifier(class="form-control" + (" is-invalid" if form.identifier.errors else ""), placeholder="Username or email") }}
+                {% for error in form.identifier.errors %}
+                    <div class="invalid-feedback">{{ error }}</div>
+                {% endfor %}
+            </div>
+            <div class="mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    {{ form.password.label(class="form-label mb-0") }}
+                    <a href="{{ url_for('auth.forgot_password') }}" class="small text-decoration-none">Forgot password?</a>
+                </div>
+                {{ form.password(class="form-control" + (" is-invalid" if form.password.errors else ""), placeholder="Enter your password") }}
+                {% for error in form.password.errors %}
+                    <div class="invalid-feedback">{{ error }}</div>
+                {% endfor %}
+            </div>
+            <button type="submit" class="btn btn-primary w-100 py-2 mt-2">Sign In</button>
+        </form>
+
+        <p class="text-center small text-muted mt-4 mb-0">
+            Don't have an account?
+            <a href="{{ url_for('auth.register') }}" class="fw-semibold text-decoration-none">Create one</a>
+        </p>
+    </div>
+</div>
+{% endblock %}

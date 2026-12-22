@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Edit Expense{% endblock %}
+{% block page_heading %}Edit Expense{% endblock %}
+{% block page_subheading %}Update transaction #{{ expense.id }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-12 col-lg-7 col-xl-6">
+        <div class="pet-card">
+            <div class="pet-card-header border-bottom pb-3">
+                <div>
+                    <h2 class="pet-card-title">Modify Expense Record</h2>
+                    <p class="pet-card-subtitle">Created on {{ expense.created_at.strftime('%d %b %Y, %H:%M') if expense.created_at else '—' }}</p>
+                </div>
+                <span class="kpi-icon kpi-icon-amber"><i class="bi bi-pencil-square"></i></span>
+            </div>
+            <div class="pet-card-body">
+                <form method="POST" action="{{ url_for('expenses.edit', transaction_id=expense.id) }}" novalidate>
+                    {{ form.hidden_tag() }}
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            {{ form.amount.label(class="form-label") }}
+                            <div class="input-group has-validation">
+                                <span class="input-group-text bg-light fw-bold">{{ currency_symbol }}</span>
+                                {{ form.amount(class="form-control" + (" is-invalid" if form.amount.errors else ""), step="0.01", min="0.01") }}
+                                {% for error in form.amount.errors %}
+                                    <div class="invalid-feedback">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            {{ form.transaction_date.label(class="form-label") }}
+                            {{ form.transaction_date(class="form-control" + (" is-invalid" if form.transaction_date.errors else "")) }}
+                            {% for error in form.transaction_date.errors %}
+                                <div class="invalid-feedback">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                        <div class="col-12">
+                            {{ form.category.label(class="form-label") }}
+                            {{ form.category(class="form-select" + (" is-invalid" if form.category.errors else "")) }}
+                            {% for error in form.category.errors %}
+                                <div class="invalid-feedback">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                        <div class="col-12">
+                            {{ form.description.label(class="form-label") }}
+                            {{ form.description(class="form-control" + (" is-invalid" if form.description.errors else "")) }}
+                            {% for error in form.description.errors %}
+                                <div class="invalid-feedback">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-4 pt-3 border-top">
+                        <button type="button"
+                                class="btn btn-outline-danger btn-sm"
+                                data-bs-toggle="modal"
+                                data-bs-target="#deleteExpenseModal"
+                                data-delete-url="{{ url_for('expenses.delete', transaction_id=expense.id) }}"
+                                data-expense-desc="{{ expense.description }}"
+                                data-expense-amount="{{ expense.amount|currency }}"
+                                data-next-url="{{ url_for('expenses.history') }}">
+                            <i class="bi bi-trash3 me-1"></i> Delete
+                        </button>
+                        <div class="d-flex gap-2">
+                            <a href="{{ url_for('expenses.history') }}" class="btn btn-light border">Cancel</a>
+                            <button type="submit" class="btn btn-primary px-4">
+                                <i class="bi bi-check2-circle me-1"></i> Update Expense
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

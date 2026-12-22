@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Access Denied{% endblock %}
+{% block page_heading %}Access Denied{% endblock %}
+
+{% block content %}
+<div class="pet-card p-5 text-center mx-auto my-4" style="max-width: 520px;">
+    <div class="empty-state-icon mx-auto text-danger" style="background: var(--pet-danger-soft);">
+        <i class="bi bi-shield-x"></i>
+    </div>
+    <h2 class="h4 fw-bold">403 &mdash; Forbidden</h2>
+    <p class="text-muted">{{ message or "You do not have permission to perform this action or view this resource." }}</p>
+    <a href="{{ url_for('dashboard.index') }}" class="btn btn-primary">Return to Dashboard</a>
+</div>
+{% endblock %}
+
+{% block public_content %}
+<div class="auth-wrapper">
+    <div class="auth-card text-center">
+        <div class="empty-state-icon mx-auto text-danger" style="background: var(--pet-danger-soft);">
+            <i class="bi bi-shield-x"></i>
+        </div>
+        <h2 class="h4 fw-bold">403 &mdash; Access Denied</h2>
+        <p class="text-muted">{{ message or "Your request could not be verified or you do not have permission to access this resource." }}</p>
+        <a href="{{ url_for('main.landing') }}" class="btn btn-primary">Go Home</a>
+    </div>
+</div>
+{% endblock %}

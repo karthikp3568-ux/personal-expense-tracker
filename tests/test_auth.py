@@ -1,0 +1,148 @@
+"""Automated tests for User Authentication & Profile module."""
+
+from app.models import user_model
+from app.services import auth_service
+
+
+def test_user_registration_and_password_hashing(app, client):
+    resp = client.post(
+        "/register",
+        data={
+            "first_name": "Karthik",
+            "last_name": "Rao",
+            "email": "karthik@example.com",
+            "username": "karthik_rao",
+            "password": "Password123",
+            "confirm_password": "Password123",
+        },
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    assert b"Account created successfully" in resp.data
+
+    with app.app_context():
+        user = user_model.get_user_by_email("karthik@example.com")
+        assert user is not None
+        assert user["username"] == "karthik_rao"
+        assert user["password_hash"] != "Password123"
+        assert user["password_hash"].startswith(("scrypt:", "pbkdf2:"))
+
+
+def test_duplicate_email_and_username_rejected(client):
+    payload = {
+        "first_name": "Alice",
+        "last_name": "Dev",
+        "email": "alice@example.com",
+        "username": "alicedev",
+        "password": "Password123",
+        "confirm_password": "Password123",
+    }
+    first = client.post("/register", data=payload)
+    assert first.status_code == 302
+
+    dup_email = dict(payload, username="alice_other")
+    resp_email = client.post("/register", data=dup_email)
+    assert resp_email.status_code == 400
+    assert b"email address already exists" in resp_email.data
+
+    dup_user = dict(payload, email="other@example.com")
+    resp_user = client.post("/register", data=dup_user)
+    assert resp_user.status_code == 400
+    assert b"username is already taken" in resp_user.data
+
+
+def test_mismatched_password_and_weak_password_rejected(client):
+    resp = client.post(
+        "/register",
+        data={
+            "first_name": "Bob",
+            "last_name": "Test",
+            "email": "bob@example.com",
+            "username": "bobtest",
+            "password": "Password123",
+            "confirm_password": "DifferentPassword1",
+        },
+    )
+    assert resp.status_code == 400
+    assert b"Passwords must match" in resp.data
+
+    weak = client.post(
+        "/register",
+        data={
+            "first_name": "Bob",
+            "last_name": "Test",
+            "email": "bob@example.com",
+            "username": "bobtest",
+            "password": "onlyletters",
+            "confirm_password": "onlyletters",
+        },
+    )
+    assert weak.status_code == 400
+    assert b"letter and one number" in weak.data
+
+
+def test_login_valid_and_invalid_and_logout(client, register_and_login):
+    register_and_login(username="john", email="john@example.com", password="Password123")
+    client.post("/logout", follow_redirects=True)
+
+    bad = client.post(
+        "/login",
+        data={"identifier": "john", "password": "WrongPassword1"},
+    )
+    assert bad.status_code == 401
+    assert b"Invalid username/email or password" in bad.data
+
+    ok = client.post(
+        "/login",
+        data={"identifier": "john@example.com", "password": "Password123"},
+        follow_redirects=True,
+    )
+    assert ok.status_code == 200
+    assert b"Financial Dashboard" in ok.data
+
+    out = client.post("/logout", follow_redirects=True)
+    assert out.status_code == 200
+    assert b"signed out safely" in out.data
+
+
+def test_password_reset_token_flow(app, client, register_and_login):
+    register_and_login(email="reset@example.com", username="resetuser", password="OldPassword1")
+    client.post("/logout")
+
+    with app.app_context():
+        user = user_model.get_user_by_email("reset@example.com")
+        token = auth_service.generate_reset_token(user["id"], user["email"])
+
+    get_reset = client.get(f"/reset-password/{token}")
+    assert get_reset.status_code == 200
+
+    post_reset = client.post(
+        f"/reset-password/{token}",
+        data={"password": "NewPassword99", "confirm_password": "NewPassword99"},
+        follow_redirects=True,
+    )
+    assert post_reset.status_code == 200
+    assert b"password has been reset" in post_reset.data
+
+    login_new = client.post(
+        "/login",
+        data={"identifier": "resetuser", "password": "NewPassword99"},
+        follow_redirects=True,
+    )
+    assert login_new.status_code == 200
+    assert b"Financial Dashboard" in login_new.data
+
+
+def test_profile_change_password(client, register_and_login):
+    register_and_login(username="profuser", email="prof@example.com", password="Password123")
+    resp = client.post(
+        "/profile/change-password",
+        data={
+            "current_password": "Password123",
+            "new_password": "UpdatedPassword9",
+            "confirm_password": "UpdatedPassword9",
+        },
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    assert b"updated successfully" in resp.data

@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}Expense History{% endblock %}
+{% block page_heading %}Expense History{% endblock %}
+{% block page_subheading %}Search, filter, sort, and manage all your transactions{% endblock %}
+
+{% block content %}
+<!-- Filter Controls -->
+<div class="pet-card mb-4">
+    <div class="pet-card-body">
+        <form method="GET" action="{{ url_for('expenses.history') }}" class="row g-3 align-items-end">
+            <div class="col-12 col-md-4 col-lg-3">
+                <label class="form-label" for="searchInput">Search Description</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-light"><i class="bi bi-search"></i></span>
+                    <input type="text" id="searchInput" name="q" value="{{ result.filters.search }}" class="form-control" placeholder="e.g., coffee, rent...">
+                </div>
+            </div>
+            <div class="col-6 col-md-4 col-lg-2">
+                <label class="form-label" for="monthFilter">Month</label>
+                <select id="monthFilter" name="month" class="form-select">
+                    <option value="">All Months</option>
+                    {% for num, label in months %}
+                        <option value="{{ num }}" {% if result.filters.month == num %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-4 col-lg-2">
+                <label class="form-label" for="yearFilter">Year</label>
+                <select id="yearFilter" name="year" class="form-select">
+                    <option value="">All Years</option>
+                    {% for yr in result.available_years %}
+                        <option value="{{ yr }}" {% if result.filters.year == yr %}selected{% endif %}>{{ yr }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-4 col-lg-2">
+                <label class="form-label" for="categoryFilter">Category</label>
+                <select id="categoryFilter" name="category" class="form-select">
+                    <option value="">All Categories</option>
+                    {% for cat in categories %}
+                        <option value="{{ cat }}" {% if result.filters.category == cat %}selected{% endif %}>{{ cat }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-4 col-lg-3">
+                <label class="form-label" for="sortFilter">Sort By</label>
+                <select id="sortFilter" name="sort" class="form-select">
+                    {% for key, label in sort_options %}
+                        <option value="{{ key }}" {% if result.filters.sort == key %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-2 pt-1">
+                <div class="d-flex flex-wrap gap-3 small">
+                    <span class="px-3 py-1 rounded-pill bg-primary-subtle text-primary fw-semibold">
+                        <i class="bi bi-calculator me-1"></i> Filtered Total: {{ result.total_amount|currency }}
+                    </span>
+                    <span class="px-3 py-1 rounded-pill bg-light border text-dark fw-semibold">
+                        <i class="bi bi-list-ol me-1"></i> {{ result.total_count }} record{{ '' if result.total_count == 1 else 's' }}
+                    </span>
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="{{ url_for('expenses.history') }}" class="btn btn-light border btn-sm">Reset Filters</a>
+                    <button type="submit" class="btn btn-primary btn-sm px-3">
+                        <i class="bi bi-funnel me-1"></i> Apply Filters
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Transactions Table -->
+<div class="pet-card">
+    {% if result.transactions %}
+    <div class="table-responsive">
+        <table class="table pet-table mb-0">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Description</th>
+                    <th>Category</th>
+                    <th class="text-end">Amount</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for tx in result.transactions %}
+                <tr>
+                    <td class="text-muted text-nowrap">{{ tx.transaction_date.strftime('%d %b %Y') }}</td>
+                    <td class="fw-medium">{{ tx.description }}</td>
+                    <td>
+                        <span class="category-badge">
+                            <span class="category-dot" style="background: {{ category_colors.get(tx.category, '#64748b') }};"></span>
+                            <i class="bi {{ category_icons.get(tx.category, 'bi-tag') }}"></i>
+                            {{ tx.category }}
+                        </span>
+                    </td>
+                    <td class="text-end amount-cell">{{ tx.amount|currency }}</td>
+                    <td class="text-end text-nowrap">
+                        <a href="{{ url_for('expenses.edit', transaction_id=tx.id) }}" class="btn btn-sm btn-light border me-1" title="Edit">
+                            <i class="bi bi-pencil"></i>
+                        </a>
+                        <button type="button"
+                                class="btn btn-sm btn-outline-danger"
+                                title="Delete"
+                                data-bs-toggle="modal"
+                                data-bs-target="#deleteExpenseModal"
+                                data-delete-url="{{ url_for('expenses.delete', transaction_id=tx.id) }}"
+                                data-expense-desc="{{ tx.description }}"
+                                data-expense-amount="{{ tx.amount|currency }}"
+                                data-next-url="{{ request.full_path }}">
+                            <i class="bi bi-trash3"></i>
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Pagination Bar -->
+    {% if result.total_pages > 1 %}
+    <div class="d-flex flex-wrap justify-content-between align-items-center px-3 py-3 border-top bg-light rounded-bottom-4 gap-2">
+        <span class="small text-muted">
+            Page <strong>{{ result.page }}</strong> of <strong>{{ result.total_pages }}</strong>
+            ({{ result.total_count }} total)
+        </span>
+        <nav aria-label="Expense history pages">
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item {% if not result.has_prev %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('expenses.history', q=result.filters.search or None, month=result.filters.month, year=result.filters.year, category=result.filters.category or None, sort=result.filters.sort, page=result.page - 1) }}">
+                        <i class="bi bi-chevron-left"></i> Prev
+                    </a>
+                </li>
+                {% for p in range(1, result.total_pages + 1) %}
+                    {% if p == 1 or p == result.total_pages or (p >= result.page - 2 and p <= result.page + 2) %}
+                        <li class="page-item {% if p == result.page %}active{% endif %}">
+                            <a class="page-link" href="{{ url_for('expenses.history', q=result.filters.search or None, month=result.filters.month, year=result.filters.year, category=result.filters.category or None, sort=result.filters.sort, page=p) }}">{{ p }}</a>
+                        </li>
+                    {% endif %}
+                {% endfor %}
+                <li class="page-item {% if not result.has_next %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('expenses.history', q=result.filters.search or None, month=result.filters.month, year=result.filters.year, category=result.filters.category or None, sort=result.filters.sort, page=result.page + 1) }}">
+                        Next <i class="bi bi-chevron-right"></i>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+    </div>
+    {% endif %}
+
+    {% else %}
+    <div class="pet-card-body">
+        <div class="empty-state">
+            <div class="empty-state-icon"><i class="bi bi-search"></i></div>
+            <h3 class="h6 fw-bold text-dark">No matching expenses found</h3>
+            <p class="small mb-3">Try adjusting your filters or record a new expense.</p>
+            <div class="d-flex gap-2">
+                <a href="{{ url_for('expenses.history') }}" class="btn btn-sm btn-light border">Clear Filters</a>
+                <a href="{{ url_for('expenses.add') }}" class="btn btn-sm btn-primary">Add Expense</a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
