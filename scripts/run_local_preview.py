@@ -76,7 +76,9 @@ CREATE TABLE IF NOT EXISTS recurring_expenses (
     category TEXT NOT NULL,
     description TEXT NOT NULL,
     frequency TEXT NOT NULL CHECK (frequency IN ('daily', 'weekly', 'monthly', 'yearly')),
+    kind TEXT NOT NULL DEFAULT 'expense',
     next_due_date DATE NOT NULL,
+    last_processed_date DATE NULL,
     is_active INTEGER NOT NULL DEFAULT 1,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -102,6 +104,98 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     details TEXT NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS subscriptions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'Bills and Taxes',
+    price NUMERIC(12, 2) NOT NULL CHECK (price > 0),
+    billing_cycle TEXT NOT NULL DEFAULT 'monthly' CHECK (billing_cycle IN ('weekly', 'monthly', 'quarterly', 'yearly')),
+    renewal_date DATE NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'cancelled')),
+    notes TEXT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    notif_type TEXT NOT NULL,
+    title TEXT NOT NULL,
+    message TEXT NOT NULL,
+    severity TEXT NOT NULL DEFAULT 'info',
+    dedup_key TEXT NULL,
+    is_read INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(user_id, dedup_key),
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS user_settings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL UNIQUE,
+    currency_symbol TEXT NOT NULL DEFAULT '₹',
+    theme TEXT NOT NULL DEFAULT 'light',
+    notify_budget INTEGER NOT NULL DEFAULT 1,
+    notify_recurring INTEGER NOT NULL DEFAULT 1,
+    notify_subscriptions INTEGER NOT NULL DEFAULT 1,
+    notify_goals INTEGER NOT NULL DEFAULT 1,
+    notify_summary INTEGER NOT NULL DEFAULT 1,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS expense_groups (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    description TEXT NULL,
+    created_by INTEGER NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS group_members (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    group_id INTEGER NOT NULL,
+    user_id INTEGER NULL,
+    display_name TEXT NOT NULL,
+    email TEXT NULL,
+    added_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (group_id) REFERENCES expense_groups (id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS group_expenses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    group_id INTEGER NOT NULL,
+    paid_by_member_id INTEGER NOT NULL,
+    description TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'Miscellaneous',
+    amount NUMERIC(12, 2) NOT NULL CHECK (amount > 0),
+    split_type TEXT NOT NULL DEFAULT 'equal',
+    expense_date DATE NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (group_id) REFERENCES expense_groups (id) ON DELETE CASCADE,
+    FOREIGN KEY (paid_by_member_id) REFERENCES group_members (id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS group_splits (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    group_expense_id INTEGER NOT NULL,
+    member_id INTEGER NOT NULL,
+    share_amount NUMERIC(12, 2) NOT NULL,
+    FOREIGN KEY (group_expense_id) REFERENCES group_expenses (id) ON DELETE CASCADE,
+    FOREIGN KEY (member_id) REFERENCES group_members (id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS group_settlements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    group_id INTEGER NOT NULL,
+    from_member_id INTEGER NOT NULL,
+    to_member_id INTEGER NOT NULL,
+    amount NUMERIC(12, 2) NOT NULL CHECK (amount > 0),
+    settled_date DATE NOT NULL,
+    note TEXT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (group_id) REFERENCES expense_groups (id) ON DELETE CASCADE,
+    FOREIGN KEY (from_member_id) REFERENCES group_members (id) ON DELETE CASCADE,
+    FOREIGN KEY (to_member_id) REFERENCES group_members (id) ON DELETE CASCADE
 );
 """
 
@@ -129,7 +223,11 @@ def _normalize_row(row_dict):
         "last_tx_date",
         "income_date",
         "next_due_date",
+        "last_processed_date",
         "target_date",
+        "renewal_date",
+        "expense_date",
+        "settled_date",
     }
     normalized = {}
     for key, val in row_dict.items():
@@ -328,6 +426,64 @@ def _init_and_seed_db():
         cur.executemany(
             "INSERT INTO audit_logs (user_id, action, details) VALUES (?, ?, ?)",
             audit_rows,
+        )
+
+    if cur.execute("SELECT COUNT(*) FROM subscriptions WHERE user_id = ?", (uid,)).fetchone()[0] == 0:
+        sub_rows = [
+            (uid, "Netflix UHD", "Bills and Taxes", 649.00, "monthly", today + timedelta(days=3), "active", "Family 4K plan"),
+            (uid, "Spotify Duo", "Miscellaneous", 149.00, "monthly", today + timedelta(days=11), "active", "Music streaming"),
+            (uid, "GitHub Pro", "Household", 340.00, "monthly", today + timedelta(days=5), "active", "Developer tools"),
+            (uid, "Cloud Storage 2TB", "Bills and Taxes", 6500.00, "yearly", today + timedelta(days=90), "active", "Annual backup"),
+        ]
+        cur.executemany(
+            """INSERT INTO subscriptions
+               (user_id, name, category, price, billing_cycle, renewal_date, status, notes)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            [(u, n, c, p, cy, rd.isoformat(), st, nt) for u, n, c, p, cy, rd, st, nt in sub_rows],
+        )
+
+    if cur.execute("SELECT COUNT(*) FROM expense_groups WHERE created_by = ?", (uid,)).fetchone()[0] == 0:
+        cur.execute(
+            "INSERT INTO expense_groups (name, description, created_by) VALUES (?, ?, ?)",
+            ("Goa Trip Squad", "Weekend beach trip shared expenses", uid),
+        )
+        gid = cur.lastrowid
+        cur.execute(
+            "INSERT INTO group_members (group_id, user_id, display_name, email) VALUES (?, ?, ?, ?)",
+            (gid, uid, "Demo User", "demo@expensetracker.local"),
+        )
+        m1 = cur.lastrowid
+        cur.execute(
+            "INSERT INTO group_members (group_id, user_id, display_name, email) VALUES (?, ?, ?, ?)",
+            (gid, None, "Aarav Patel", "aarav@example.com"),
+        )
+        m2 = cur.lastrowid
+        cur.execute(
+            "INSERT INTO group_members (group_id, user_id, display_name, email) VALUES (?, ?, ?, ?)",
+            (gid, None, "Priya Nair", "priya@example.com"),
+        )
+        m3 = cur.lastrowid
+        cur.execute(
+            """INSERT INTO group_expenses
+               (group_id, paid_by_member_id, description, category, amount, split_type, expense_date)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (gid, m1, "Beachside Villa (2 nights)", "Vacations", 9000.00, "equal", (today - timedelta(days=5)).isoformat()),
+        )
+        e1 = cur.lastrowid
+        cur.executemany(
+            "INSERT INTO group_splits (group_expense_id, member_id, share_amount) VALUES (?, ?, ?)",
+            [(e1, m1, 3000.00), (e1, m2, 3000.00), (e1, m3, 3000.00)],
+        )
+        cur.execute(
+            """INSERT INTO group_expenses
+               (group_id, paid_by_member_id, description, category, amount, split_type, expense_date)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (gid, m2, "Seafood Dinner & Scooters", "Food", 3000.00, "equal", (today - timedelta(days=4)).isoformat()),
+        )
+        e2 = cur.lastrowid
+        cur.executemany(
+            "INSERT INTO group_splits (group_expense_id, member_id, share_amount) VALUES (?, ?, ?)",
+            [(e2, m1, 1000.00), (e2, m2, 1000.00), (e2, m3, 1000.00)],
         )
 
     conn.commit()

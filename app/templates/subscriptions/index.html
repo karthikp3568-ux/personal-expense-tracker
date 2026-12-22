@@ -1,0 +1,248 @@
+{% extends "base.html" %}
+{% block title %}Subscriptions{% endblock %}
+{% block page_heading %}Subscription Tracker{% endblock %}
+{% block page_subheading %}Monitor recurring software, streaming, and membership renewals{% endblock %}
+
+{% block content %}
+{% set sub_list = subscriptions if subscriptions is defined and subscriptions else [] %}
+{% set summary = totals if totals is defined and totals else {'monthly_cost': 0, 'yearly_cost': 0, 'active_count': 0, 'upcoming_count': 0} %}
+
+<!-- KPI Summary Strip -->
+<div class="row g-3 g-lg-4 mb-4">
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">Monthly Cost</div>
+                    <div class="kpi-value">{{ summary.monthly_cost|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-blue"><i class="bi bi-calendar2-month"></i></span>
+            </div>
+            <div class="kpi-meta">Normalized monthly spend (active)</div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">Yearly Run Rate</div>
+                    <div class="kpi-value">{{ summary.yearly_cost|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-purple"><i class="bi bi-graph-up"></i></span>
+            </div>
+            <div class="kpi-meta">Projected annual subscription total</div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">Active Subscriptions</div>
+                    <div class="kpi-value">{{ summary.active_count }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-teal"><i class="bi bi-check2-circle"></i></span>
+            </div>
+            <div class="kpi-meta">Out of {{ sub_list|length }} tracked</div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">Renewing (7 Days)</div>
+                    <div class="kpi-value {% if summary.upcoming_count > 0 %}text-warning{% endif %}">{{ summary.upcoming_count }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-amber"><i class="bi bi-bell"></i></span>
+            </div>
+            <div class="kpi-meta">
+                {% if summary.upcoming_count > 0 %}
+                    Upcoming renewal{{ '' if summary.upcoming_count == 1 else 's' }} this week
+                {% else %}
+                    No renewals in the next 7 days
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Subscription Form Card -->
+<div class="pet-card mb-4">
+    <div class="pet-card-header border-bottom pb-3">
+        <div>
+            <h2 class="pet-card-title">Add Subscription</h2>
+            <p class="pet-card-subtitle">Track streaming, SaaS, gym, cloud storage, and membership billing cycles.</p>
+        </div>
+        <span class="kpi-icon kpi-icon-blue"><i class="bi bi-plus-circle"></i></span>
+    </div>
+    <div class="pet-card-body">
+        <form method="POST" action="{{ url_for('subscriptions.add') }}" novalidate>
+            {{ form.hidden_tag() }}
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-sm-6 col-lg-3">
+                    {{ form.name.label(class="form-label") }}
+                    {{ form.name(class="form-control" + (" is-invalid" if form.name.errors else ""), placeholder="e.g., Netflix, Spotify, iCloud") }}
+                    {% for error in form.name.errors %}
+                        <div class="invalid-feedback">{{ error }}</div>
+                    {% endfor %}
+                </div>
+                <div class="col-12 col-sm-6 col-lg-2">
+                    {{ form.category.label(class="form-label") }}
+                    {{ form.category(class="form-select" + (" is-invalid" if form.category.errors else "")) }}
+                    {% for error in form.category.errors %}
+                        <div class="invalid-feedback">{{ error }}</div>
+                    {% endfor %}
+                </div>
+                <div class="col-12 col-sm-6 col-lg-2">
+                    {{ form.price.label(class="form-label") }}
+                    <div class="input-group has-validation">
+                        <span class="input-group-text bg-light fw-bold">{{ currency_symbol }}</span>
+                        {{ form.price(class="form-control" + (" is-invalid" if form.price.errors else ""), placeholder="0.00", step="0.01", min="0.01") }}
+                        {% for error in form.price.errors %}
+                            <div class="invalid-feedback">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="col-12 col-sm-6 col-lg-2">
+                    {{ form.billing_cycle.label(class="form-label") }}
+                    {{ form.billing_cycle(class="form-select" + (" is-invalid" if form.billing_cycle.errors else "")) }}
+                    {% for error in form.billing_cycle.errors %}
+                        <div class="invalid-feedback">{{ error }}</div>
+                    {% endfor %}
+                </div>
+                <div class="col-12 col-sm-6 col-lg-3">
+                    {{ form.renewal_date.label(class="form-label") }}
+                    {{ form.renewal_date(class="form-control" + (" is-invalid" if form.renewal_date.errors else "")) }}
+                    {% for error in form.renewal_date.errors %}
+                        <div class="invalid-feedback">{{ error }}</div>
+                    {% endfor %}
+                </div>
+                <div class="col-12 col-lg-9">
+                    {{ form.notes.label(class="form-label") }}
+                    {{ form.notes(class="form-control" + (" is-invalid" if form.notes.errors else ""), placeholder="Optional plan tier, shared seats, or cancellation reminder") }}
+                    {% for error in form.notes.errors %}
+                        <div class="invalid-feedback">{{ error }}</div>
+                    {% endfor %}
+                </div>
+                <div class="col-12 col-lg-3">
+                    <button type="submit" class="btn btn-primary w-100 d-inline-flex align-items-center justify-content-center gap-2">
+                        <i class="bi bi-plus-lg"></i> Add Subscription
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Subscriptions Table -->
+<div class="pet-card">
+    <div class="pet-card-header">
+        <div>
+            <h2 class="pet-card-title">Your Subscriptions</h2>
+            <p class="pet-card-subtitle">Toggle active/cancelled status or remove subscriptions you no longer use</p>
+        </div>
+        <span class="badge rounded-pill bg-light border text-dark px-3 py-2">
+            {{ sub_list|length }} total
+        </span>
+    </div>
+
+    {% if sub_list %}
+    <div class="table-responsive">
+        <table class="table pet-table mb-0">
+            <thead>
+                <tr>
+                    <th>Service</th>
+                    <th>Category</th>
+                    <th>Cycle</th>
+                    <th>Renewal Date</th>
+                    <th>Status</th>
+                    <th class="text-end">Price</th>
+                    <th class="text-end">Monthly Eq.</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for sub in sub_list %}
+                <tr class="{% if not sub.is_active %}opacity-75{% endif %}">
+                    <td>
+                        <div class="fw-semibold">{{ sub.name }}</div>
+                        {% if sub.notes %}
+                            <div class="small text-muted text-truncate" style="max-width: 240px;">{{ sub.notes }}</div>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="category-badge">
+                            <span class="category-dot" style="background: {{ category_colors.get(sub.category, '#64748b') }};"></span>
+                            <i class="bi {{ category_icons.get(sub.category, 'bi-tag') }}"></i>
+                            {{ sub.category }}
+                        </span>
+                    </td>
+                    <td>
+                        <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle text-capitalize px-2 py-1">
+                            {{ sub.billing_cycle }}
+                        </span>
+                    </td>
+                    <td class="text-nowrap">
+                        <span class="{% if sub.is_overdue %}text-danger fw-semibold{% elif sub.is_upcoming %}text-warning-emphasis fw-semibold{% else %}text-muted{% endif %}">
+                            {% if sub.renewal_date %}
+                                {{ sub.renewal_date.strftime('%d %b %Y') if sub.renewal_date.strftime is defined else sub.renewal_date }}
+                            {% else %}
+                                &mdash;
+                            {% endif %}
+                        </span>
+                        {% if sub.is_overdue %}
+                            <span class="badge rounded-pill bg-danger-subtle text-danger ms-1">Past Due</span>
+                        {% elif sub.is_upcoming %}
+                            <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis ms-1">
+                                {% if sub.days_until == 0 %}Today{% else %}In {{ sub.days_until }}d{% endif %}
+                            </span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if sub.is_active %}
+                            <span class="badge rounded-pill bg-success-subtle text-success border border-success-subtle">
+                                <i class="bi bi-check-circle-fill me-1"></i>Active
+                            </span>
+                        {% else %}
+                            <span class="badge rounded-pill bg-secondary-subtle text-secondary border border-secondary-subtle">
+                                <i class="bi bi-x-circle-fill me-1"></i>Cancelled
+                            </span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end amount-cell">{{ sub.price|currency }}</td>
+                    <td class="text-end text-muted">{{ sub.monthly_equiv|currency }}</td>
+                    <td class="text-end text-nowrap">
+                        <div class="d-inline-flex align-items-center gap-1">
+                            <form method="POST" action="{{ url_for('subscriptions.toggle', sub_id=sub.id) }}" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-light border" title="{{ 'Cancel subscription' if sub.is_active else 'Reactivate subscription' }}">
+                                    {% if sub.is_active %}
+                                        <i class="bi bi-pause-circle me-1"></i>Cancel
+                                    {% else %}
+                                        <i class="bi bi-play-circle me-1"></i>Reactivate
+                                    {% endif %}
+                                </button>
+                            </form>
+                            <form method="POST" action="{{ url_for('subscriptions.delete', sub_id=sub.id) }}" class="d-inline" onsubmit="return confirm('Delete this subscription permanently?');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete subscription">
+                                    <i class="bi bi-trash3"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="pet-card-body">
+        <div class="empty-state">
+            <div class="empty-state-icon"><i class="bi bi-credit-card-2-front"></i></div>
+            <h3 class="h6 fw-bold">No subscriptions tracked yet</h3>
+            <p class="small mb-0">Add your recurring services above to monitor monthly costs and catch upcoming renewals before they charge.</p>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
