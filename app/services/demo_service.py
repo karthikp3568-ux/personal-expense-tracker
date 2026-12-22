@@ -172,3 +172,43 @@ def ensure_demo_account():
 
     audit_model.log_event(uid, "auth.demo_ready", "Demo workspace ready for test run")
     return demo_user
+
+
+FRESH_DEMO_USERNAME = "demo_fresh"
+FRESH_DEMO_EMAIL = "fresh@expensetracker.local"
+FRESH_DEMO_PASSWORD = "Fresh1234"
+
+
+def ensure_fresh_demo_account(reset=True):
+    """Return a clean zero-data demo account for step-by-step progression testing."""
+    from app.db import execute
+
+    fresh_user = user_model.get_user_by_username(FRESH_DEMO_USERNAME)
+    if not fresh_user:
+        uid = user_model.create_user(
+            first_name="Fresh",
+            last_name="Starter",
+            email=FRESH_DEMO_EMAIL,
+            username=FRESH_DEMO_USERNAME,
+            password_hash=generate_password_hash(FRESH_DEMO_PASSWORD),
+        )
+        fresh_user = user_model.get_user_by_id(uid)
+    else:
+        uid = fresh_user["id"]
+
+    if reset:
+        for table in (
+            "notifications",
+            "audit_logs",
+            "goals",
+            "subscriptions",
+            "recurring_expenses",
+            "income",
+            "budgets",
+            "transactions",
+        ):
+            execute(f"DELETE FROM {table} WHERE user_id = %s", (uid,))
+        execute("DELETE FROM expense_groups WHERE created_by = %s", (uid,))
+        execute("DELETE FROM user_settings WHERE user_id = %s", (uid,))
+
+    return fresh_user
