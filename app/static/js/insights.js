@@ -110,10 +110,14 @@ document.addEventListener("DOMContentLoaded", () => {
                 values: src.values.map(Number),
             };
         }
-        const actual = Number(src.actual ?? src.actual_spend ?? src.current ?? 0);
-        const projected = Number(src.projected ?? src.projected_spend ?? 0);
+        const actual = Number(
+            src.spend_so_far ?? src.spent_so_far ?? src.actual ?? src.actual_spend ?? src.current ?? 0
+        );
+        const projected = Number(
+            src.blended_forecast ?? src.linear_projection ?? src.projected ?? src.projected_spend ?? 0
+        );
         const avg3m = Number(
-            src.three_month_avg ?? src.avg_3m ?? src.avg3m ?? src.average ?? 0
+            src.weighted_avg_3m ?? src.three_month_avg ?? src.avg_3m ?? src.avg3m ?? src.average ?? 0
         );
         const labels = Array.isArray(src.labels) && src.labels.length === 3
             ? src.labels
@@ -134,6 +138,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const src =
             payload.health_radar ||
             payload.healthRadar ||
+            (payload.health_score && payload.health_score.components) ||
             (payload.health && payload.health.breakdown) ||
             (payload.health_score && payload.health_score.breakdown) ||
             {};
@@ -158,7 +163,7 @@ document.addEventListener("DOMContentLoaded", () => {
             labels: defaultLabels,
             values: [
                 Number(src.savings_rate ?? src.savingsRate ?? 0),
-                Number(src.budget_discipline ?? src.budgetDiscipline ?? 0),
+                Number(src.budget_adherence ?? src.budget_discipline ?? src.budgetDiscipline ?? 0),
                 Number(src.consistency ?? 0),
                 Number(src.goal_progress ?? src.goalProgress ?? 0),
             ].map((v) => Math.max(0, Math.min(100, v))),

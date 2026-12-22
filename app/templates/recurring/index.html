@@ -5,10 +5,9 @@
 
 {% block content %}
 {% set bill_list = bills if bills is defined and bills else (recurring_bills if recurring_bills is defined and recurring_bills else []) %}
-{% set s = summary if summary is defined and summary else {} %}
-{% set active_count = s.get('active_count', s.get('active_subscriptions', 0)) if s is mapping else (s.active_count if s.active_count is defined else 0) %}
-{% set monthly_commitment = s.get('monthly_commitment', s.get('estimated_monthly', 0)) if s is mapping else (s.monthly_commitment if s.monthly_commitment is defined else 0) %}
-{% set due_now_count = s.get('due_count', s.get('due_now', 0)) if s is mapping else (s.due_count if s.due_count is defined else 0) %}
+{% set active_count = (bill_list | selectattr('is_active') | list | length) %}
+{% set monthly_commitment_val = monthly_commitment if monthly_commitment is defined else 0 %}
+{% set due_now_count = due_count if due_count is defined else 0 %}
 
 <!-- Top Summary Strip + Process All Due Bills Action -->
 <div class="row g-3 g-lg-4 mb-4">
@@ -31,7 +30,7 @@
             <div class="d-flex justify-content-between align-items-start">
                 <div>
                     <div class="kpi-label">Est. Monthly Commitment</div>
-                    <div class="kpi-value">{{ monthly_commitment|currency }}</div>
+                    <div class="kpi-value">{{ monthly_commitment_val|currency }}</div>
                 </div>
                 <span class="kpi-icon kpi-icon-teal"><i class="bi bi-calendar2-week"></i></span>
             </div>
