@@ -102,6 +102,27 @@ def demo_login():
     return redirect(url_for("dashboard.index"))
 
 
+@auth_bp.route("/demo-fresh-login", methods=["POST"])
+def demo_fresh_login():
+    """One-click clean zero-data demo account for step-by-step testing."""
+    if not current_app.config.get("DEMO_LOGIN_ENABLED", True):
+        flash("Demo login is disabled in this environment.", "warning")
+        return redirect(url_for("auth.login")), 403
+
+    from app.services import demo_service
+
+    fresh_user = demo_service.ensure_fresh_demo_account(reset=True)
+    session.clear()
+    session.permanent = True
+    session["user_id"] = fresh_user["id"]
+    session["username"] = fresh_user["username"]
+    flash(
+        "Fresh Demo started at zero! Add your first expense to watch charts & insights build live.",
+        "info",
+    )
+    return redirect(url_for("dashboard.index"))
+
+
 @auth_bp.route("/logout", methods=["POST"])
 def logout():
     """Clear the authenticated session via CSRF-protected POST."""
