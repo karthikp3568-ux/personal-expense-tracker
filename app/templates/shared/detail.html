@@ -1,0 +1,525 @@
+{% extends "base.html" %}
+{% block title %}{{ group.name }} — Shared Expenses{% endblock %}
+{% block page_heading %}{{ group.name }}{% endblock %}
+{% block page_subheading %}{{ group.description if group.description else 'Shared expense ledger, split balances, and settlements' }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <a href="{{ url_for('shared.index') }}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1">
+        <i class="bi bi-arrow-left"></i> Back to Groups
+    </a>
+    {% if is_creator %}
+    <form method="POST" action="{{ url_for('shared.delete_group', group_id=group.id) }}"
+          onsubmit="return confirm('Delete this group and all its expenses and settlements? This cannot be undone.');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1">
+            <i class="bi bi-trash3"></i> Delete Group
+        </button>
+    </form>
+    {% endif %}
+</div>
+
+<!-- Group Summary KPIs -->
+<div class="row g-3 g-lg-4 mb-4">
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">Total Spent</div>
+                    <div class="kpi-value amount-cell">{{ total_spent|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-blue"><i class="bi bi-receipt"></i></span>
+            </div>
+            <div class="kpi-meta">{{ expenses|length }} expense{{ '' if expenses|length == 1 else 's' }} logged</div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">Members</div>
+                    <div class="kpi-value">{{ members|length }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-teal"><i class="bi bi-people"></i></span>
+            </div>
+            <div class="kpi-meta">Active participants in group</div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">Your Net Balance</div>
+                    <div class="kpi-value amount-cell {% if current_net > 0.005 %}text-success{% elif current_net < -0.005 %}text-danger{% endif %}">
+                        {% if current_net > 0.005 %}+{% endif %}{{ current_net|currency }}
+                    </div>
+                </div>
+                <span class="kpi-icon {% if current_net > 0.005 %}kpi-icon-teal{% elif current_net < -0.005 %}kpi-icon-rose{% else %}kpi-icon-purple{% endif %}">
+                    <i class="bi bi-wallet2"></i>
+                </span>
+            </div>
+            <div class="kpi-meta">
+                {% if current_net > 0.005 %}You are owed money
+                {% elif current_net < -0.005 %}You owe money
+                {% else %}All settled up{% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">Pending Transfers</div>
+                    <div class="kpi-value">{{ simplified_debts|length }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-amber"><i class="bi bi-arrow-left-right"></i></span>
+            </div>
+            <div class="kpi-meta">Simplified payments to settle all</div>
+        </div>
+    </div>
+</div>
+
+<!-- Members & Balances + Simplified Debts -->
+<div class="row g-3 g-lg-4 mb-4">
+    <div class="col-12 col-lg-7">
+        <div class="pet-card h-100">
+            <div class="pet-card-header border-bottom pb-3">
+                <div>
+                    <h2 class="pet-card-title">Members &amp; Balances</h2>
+                    <p class="pet-card-subtitle">Paid minus owed plus settlements for each member.</p>
+                </div>
+                <span class="kpi-icon kpi-icon-blue"><i class="bi bi-person-lines-fill"></i></span>
+            </div>
+            <div class="pet-card-body">
+                <div class="row g-3 mb-4">
+                    {% for m in members %}
+                    <div class="col-12 col-md-6">
+                        <div class="p-3 rounded-3 border bg-light h-100">
+                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                <div class="min-w-0">
+                                    <div class="fw-bold text-truncate">
+                                        {{ m.display_name }}
+                                        {% if m.id == current_member_id %}
+                                            <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle ms-1">You</span>
+                                        {% endif %}
+                                    </div>
+                                    <div class="small text-muted text-truncate">
+                                        {{ m.email if m.email else 'Guest member' }}
+                                        {% if m.user_id %}
+                                            <i class="bi bi-patch-check-fill text-primary ms-1" title="Linked registered user"></i>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <span class="badge rounded-pill flex-shrink-0
+                                    {% if m.net_balance > 0.005 %}bg-success-subtle text-success border border-success-subtle
+                                    {% elif m.net_balance < -0.005 %}bg-danger-subtle text-danger border border-danger-subtle
+                                    {% else %}bg-light text-muted border{% endif %}">
+                                    {% if m.net_balance > 0.005 %}Owed {{ m.net_balance|currency }}
+                                    {% elif m.net_balance < -0.005 %}Owes {{ (-m.net_balance)|currency }}
+                                    {% else %}Settled{% endif %}
+                                </span>
+                            </div>
+                            <div class="d-flex justify-content-between small text-muted pt-2 border-top">
+                                <span>Paid: <strong class="text-dark amount-cell">{{ m.paid|currency }}</strong></span>
+                                <span>Share: <strong class="text-dark amount-cell">{{ m.owed|currency }}</strong></span>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <!-- Add Member Form -->
+                <div class="pt-3 border-top">
+                    <h3 class="h6 fw-bold mb-2"><i class="bi bi-person-plus me-1"></i> Add Member</h3>
+                    <form method="POST" action="{{ url_for('shared.add_member', group_id=group.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="row g-2 align-items-end">
+                            <div class="col-12 col-sm-5">
+                                <label for="memberName" class="form-label small mb-1">Display Name</label>
+                                <input type="text" id="memberName" name="display_name" maxlength="80" required
+                                       class="form-control form-control-sm" placeholder="e.g., Priya Nair">
+                            </div>
+                            <div class="col-12 col-sm-5">
+                                <label for="memberEmail" class="form-label small mb-1">Email <span class="text-muted">(Optional, auto-links)</span></label>
+                                <input type="email" id="memberEmail" name="email" maxlength="120"
+                                       class="form-control form-control-sm" placeholder="priya@example.com">
+                            </div>
+                            <div class="col-12 col-sm-2 d-grid">
+                                <button type="submit" class="btn btn-sm btn-primary">Add</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-5">
+        <div class="pet-card h-100">
+            <div class="pet-card-header border-bottom pb-3">
+                <div>
+                    <h2 class="pet-card-title">Suggested Settlements</h2>
+                    <p class="pet-card-subtitle">Minimum transfers to balance the whole group.</p>
+                </div>
+                <span class="kpi-icon kpi-icon-teal"><i class="bi bi-check2-all"></i></span>
+            </div>
+            <div class="pet-card-body">
+                {% if simplified_debts %}
+                    <div class="d-flex flex-column gap-2 mb-4">
+                        {% for debt in simplified_debts %}
+                        <div class="p-3 rounded-3 border bg-light d-flex flex-wrap align-items-center justify-content-between gap-2">
+                            <div class="small">
+                                <strong>{{ debt.from_name }}</strong>
+                                <i class="bi bi-arrow-right text-muted mx-1"></i>
+                                <strong>{{ debt.to_name }}</strong>
+                                <div class="fw-bold text-primary amount-cell">{{ debt.amount|currency }}</div>
+                            </div>
+                            <form method="POST" action="{{ url_for('shared.add_settlement', group_id=group.id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="from_member_id" value="{{ debt.from_id }}">
+                                <input type="hidden" name="to_member_id" value="{{ debt.to_id }}">
+                                <input type="hidden" name="amount" value="{{ '%.2f'|format(debt.amount) }}">
+                                <input type="hidden" name="settled_date" value="{{ today_iso }}">
+                                <input type="hidden" name="note" value="Quick settle">
+                                <button type="submit" class="btn btn-sm btn-success d-inline-flex align-items-center gap-1">
+                                    <i class="bi bi-check2-circle"></i> Settle
+                                </button>
+                            </form>
+                        </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="text-center py-4 mb-3">
+                        <div class="empty-state-icon mx-auto mb-2"><i class="bi bi-emoji-smile"></i></div>
+                        <div class="fw-semibold">Everyone is settled up!</div>
+                        <div class="small text-muted">No pending balances remain in this group.</div>
+                    </div>
+                {% endif %}
+
+                {% if members|length >= 2 %}
+                <div class="pt-3 border-top">
+                    <h3 class="h6 fw-bold mb-2"><i class="bi bi-cash-coin me-1"></i> Record Custom Settlement</h3>
+                    <form method="POST" action="{{ url_for('shared.add_settlement', group_id=group.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label for="settleFrom" class="form-label small mb-1">From</label>
+                                <select id="settleFrom" name="from_member_id" class="form-select form-select-sm" required>
+                                    {% for m in members %}
+                                    <option value="{{ m.id }}">{{ m.display_name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label for="settleTo" class="form-label small mb-1">To</label>
+                                <select id="settleTo" name="to_member_id" class="form-select form-select-sm" required>
+                                    {% for m in members %}
+                                    <option value="{{ m.id }}" {% if loop.index == 2 %}selected{% endif %}>{{ m.display_name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label for="settleAmount" class="form-label small mb-1">Amount</label>
+                                <div class="input-group input-group-sm">
+                                    <span class="input-group-text bg-light fw-bold">{{ currency_symbol }}</span>
+                                    <input type="number" id="settleAmount" name="amount" step="0.01" min="0.01" required
+                                           class="form-control" placeholder="0.00">
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <label for="settleDate" class="form-label small mb-1">Date</label>
+                                <input type="date" id="settleDate" name="settled_date" value="{{ today_iso }}" required
+                                       class="form-control form-control-sm">
+                            </div>
+                            <div class="col-8">
+                                <input type="text" name="note" maxlength="255" class="form-control form-control-sm"
+                                       placeholder="Note (e.g., UPI / cash)">
+                            </div>
+                            <div class="col-4 d-grid">
+                                <button type="submit" class="btn btn-sm btn-outline-success">Record</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Shared Expense Form -->
+<div class="pet-card mb-4">
+    <div class="pet-card-header border-bottom pb-3">
+        <div>
+            <h2 class="pet-card-title">Add Shared Expense</h2>
+            <p class="pet-card-subtitle">Split equally with exact penny balancing or enter custom share amounts.</p>
+        </div>
+        <span class="kpi-icon kpi-icon-purple"><i class="bi bi-plus-circle"></i></span>
+    </div>
+    <div class="pet-card-body">
+        <form method="POST" action="{{ url_for('shared.add_expense', group_id=group.id) }}" id="sharedExpenseForm">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="row g-3 mb-3">
+                <div class="col-12 col-md-4">
+                    <label for="expDesc" class="form-label">Description</label>
+                    <input type="text" id="expDesc" name="description" maxlength="255" required
+                           class="form-control" placeholder="e.g., Dinner at Shack, Taxi">
+                </div>
+                <div class="col-6 col-md-2">
+                    <label for="expAmount" class="form-label">Amount</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light fw-bold">{{ currency_symbol }}</span>
+                        <input type="number" id="expAmount" name="amount" step="0.01" min="0.01" required
+                               class="form-control" placeholder="0.00">
+                    </div>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label for="expCategory" class="form-label">Category</label>
+                    <select id="expCategory" name="category" class="form-select">
+                        {% for cat in categories %}
+                        <option value="{{ cat }}">{{ cat }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label for="expPaidBy" class="form-label">Paid By</label>
+                    <select id="expPaidBy" name="paid_by_member_id" class="form-select" required>
+                        {% for m in members %}
+                        <option value="{{ m.id }}" {% if m.id == current_member_id %}selected{% endif %}>{{ m.display_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label for="expDate" class="form-label">Date</label>
+                    <input type="date" id="expDate" name="expense_date" value="{{ today_iso }}" required class="form-control">
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label d-block">Split Type</label>
+                <div class="btn-group" role="group" aria-label="Split type toggle">
+                    <input type="radio" class="btn-check" name="split_type" id="splitEqual" value="equal" checked>
+                    <label class="btn btn-sm btn-outline-primary" for="splitEqual">
+                        <i class="bi bi-distribute-horizontal me-1"></i> Equal Split
+                    </label>
+                    <input type="radio" class="btn-check" name="split_type" id="splitCustom" value="custom">
+                    <label class="btn btn-sm btn-outline-primary" for="splitCustom">
+                        <i class="bi bi-sliders me-1"></i> Custom Amounts
+                    </label>
+                </div>
+            </div>
+
+            <!-- Equal split checkboxes -->
+            <div id="equalSplitPanel" class="p-3 rounded-3 border bg-light mb-3">
+                <div class="small fw-semibold mb-2">Include members in equal split:</div>
+                <div class="d-flex flex-wrap gap-3">
+                    {% for m in members %}
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="participant_ids"
+                               value="{{ m.id }}" id="participant_{{ m.id }}" checked>
+                        <label class="form-check-label small" for="participant_{{ m.id }}">
+                            {{ m.display_name }}
+                        </label>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Custom split inputs -->
+            <div id="customSplitPanel" class="p-3 rounded-3 border bg-light mb-3 d-none">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <span class="small fw-semibold">Enter exact share per member:</span>
+                    <span id="customSplitStatus" class="small text-muted"></span>
+                </div>
+                <div class="row g-2">
+                    {% for m in members %}
+                    <div class="col-12 col-sm-6 col-md-4 col-lg-3">
+                        <label class="form-label small mb-1" for="custom_share_{{ m.id }}">{{ m.display_name }}</label>
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text bg-white fw-bold">{{ currency_symbol }}</span>
+                            <input type="number" class="form-control custom-share-input"
+                                   id="custom_share_{{ m.id }}" name="custom_share_{{ m.id }}"
+                                   step="0.01" min="0" placeholder="0.00" disabled>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-end">
+                <button type="submit" class="btn btn-primary px-4 d-inline-flex align-items-center gap-2">
+                    <i class="bi bi-check2-circle"></i> Add Expense
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Expenses Table & Settlements History -->
+<div class="row g-3 g-lg-4">
+    <div class="col-12 col-xl-8">
+        <div class="pet-card h-100">
+            <div class="pet-card-header border-bottom pb-3">
+                <div>
+                    <h2 class="pet-card-title">Shared Expenses</h2>
+                    <p class="pet-card-subtitle">Complete breakdown of bills and who owes what.</p>
+                </div>
+            </div>
+            <div class="pet-card-body p-0">
+                {% if expenses %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light small text-muted">
+                            <tr>
+                                <th>Date</th>
+                                <th>Expense</th>
+                                <th>Paid By</th>
+                                <th>Split</th>
+                                <th class="text-end">Amount</th>
+                                <th class="text-end">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for exp in expenses %}
+                            <tr>
+                                <td class="small text-nowrap text-muted">
+                                    {{ exp.expense_date.strftime('%d %b %Y') if exp.expense_date.strftime is defined else exp.expense_date }}
+                                </td>
+                                <td>
+                                    <div class="fw-semibold">{{ exp.description }}</div>
+                                    <span class="badge rounded-pill bg-light text-muted border small">
+                                        <i class="bi {{ category_icons.get(exp.category, 'bi-grid') }} me-1"
+                                           style="color: {{ category_colors.get(exp.category, '#64748b') }};"></i>{{ exp.category }}
+                                    </span>
+                                </td>
+                                <td class="small fw-medium">{{ exp.paid_by_name }}</td>
+                                <td class="small">
+                                    <span class="badge rounded-pill {% if exp.split_type == 'custom' %}bg-warning-subtle text-warning-emphasis{% else %}bg-info-subtle text-info-emphasis{% endif %} mb-1">
+                                        {{ exp.split_type|capitalize }}
+                                    </span>
+                                    <div class="text-muted" style="font-size: 0.74rem;">
+                                        {% for sp in exp.splits %}
+                                            {{ sp.member_name }}: {{ sp.share_amount|currency }}{% if not loop.last %}, {% endif %}
+                                        {% endfor %}
+                                    </div>
+                                </td>
+                                <td class="text-end fw-bold amount-cell text-nowrap">{{ exp.amount|currency }}</td>
+                                <td class="text-end">
+                                    <form method="POST"
+                                          action="{{ url_for('shared.delete_expense', group_id=group.id, expense_id=exp.id) }}"
+                                          onsubmit="return confirm('Delete this shared expense?');">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete expense">
+                                            <i class="bi bi-trash3"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="p-4 text-center text-muted small">
+                    No shared expenses recorded yet. Add your first bill above.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-xl-4">
+        <div class="pet-card h-100">
+            <div class="pet-card-header border-bottom pb-3">
+                <div>
+                    <h2 class="pet-card-title">Settlements History</h2>
+                    <p class="pet-card-subtitle">Recorded repayments between members.</p>
+                </div>
+            </div>
+            <div class="pet-card-body">
+                {% if settlements %}
+                <div class="d-flex flex-column gap-2">
+                    {% for st in settlements %}
+                    <div class="p-3 rounded-3 border bg-light">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <div class="small">
+                                <strong>{{ st.from_name }}</strong>
+                                <i class="bi bi-arrow-right text-muted mx-1"></i>
+                                <strong>{{ st.to_name }}</strong>
+                            </div>
+                            <span class="fw-bold text-success amount-cell text-nowrap">{{ st.amount|currency }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between small text-muted mt-1">
+                            <span>{{ st.settled_date.strftime('%d %b %Y') if st.settled_date.strftime is defined else st.settled_date }}</span>
+                            <span>{{ st.note if st.note else 'Settled' }}</span>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center text-muted small py-4">
+                    No settlements recorded yet.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const equalRadio = document.getElementById("splitEqual");
+    const customRadio = document.getElementById("splitCustom");
+    const equalPanel = document.getElementById("equalSplitPanel");
+    const customPanel = document.getElementById("customSplitPanel");
+    const amountInput = document.getElementById("expAmount");
+    const statusEl = document.getElementById("customSplitStatus");
+    const customInputs = document.querySelectorAll(".custom-share-input");
+    const equalChecks = document.querySelectorAll("input[name='participant_ids']");
+
+    function updateCustomStatus() {
+        const target = parseFloat(amountInput.value || "0") || 0;
+        let sum = 0;
+        customInputs.forEach(function (inp) {
+            sum += parseFloat(inp.value || "0") || 0;
+        });
+        const diff = target - sum;
+        if (target <= 0) {
+            statusEl.textContent = "Sum: " + sum.toFixed(2);
+            statusEl.className = "small text-muted";
+        } else if (Math.abs(diff) <= 0.01) {
+            statusEl.textContent = "Balanced (" + sum.toFixed(2) + " / " + target.toFixed(2) + ")";
+            statusEl.className = "small fw-semibold text-success";
+        } else {
+            statusEl.textContent = "Sum: " + sum.toFixed(2) + " / " + target.toFixed(2) + " (diff " + diff.toFixed(2) + ")";
+            statusEl.className = "small fw-semibold text-danger";
+        }
+    }
+
+    function toggleSplitMode() {
+        const isCustom = customRadio.checked;
+        equalPanel.classList.toggle("d-none", isCustom);
+        customPanel.classList.toggle("d-none", !isCustom);
+        equalChecks.forEach(function (chk) { chk.disabled = isCustom; });
+        customInputs.forEach(function (inp) { inp.disabled = !isCustom; });
+        if (isCustom) {
+            updateCustomStatus();
+        }
+    }
+
+    if (equalRadio && customRadio) {
+        equalRadio.addEventListener("change", toggleSplitMode);
+        customRadio.addEventListener("change", toggleSplitMode);
+        if (amountInput) {
+            amountInput.addEventListener("input", updateCustomStatus);
+        }
+        customInputs.forEach(function (inp) {
+            inp.addEventListener("input", updateCustomStatus);
+        });
+        toggleSplitMode();
+    }
+})();
+</script>
+{% endblock %}

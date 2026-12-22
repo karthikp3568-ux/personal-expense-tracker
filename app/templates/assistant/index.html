@@ -1,0 +1,540 @@
+{% extends "base.html" %}
+{% block title %}Finance Assistant{% endblock %}
+{% block page_heading %}Finance Assistant{% endblock %}
+{% block page_subheading %}Ask natural-language questions powered directly by your live financial records{% endblock %}
+
+{% block extra_css %}
+<style>
+    .assistant-shell {
+        display: flex;
+        flex-direction: column;
+        height: calc(100vh - 210px);
+        min-height: 540px;
+        max-height: 780px;
+        background: var(--pet-surface);
+        border: 1px solid var(--pet-border);
+        border-radius: var(--pet-radius-lg);
+        box-shadow: var(--pet-shadow);
+        overflow: hidden;
+    }
+
+    .assistant-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1rem 1.25rem;
+        background: linear-gradient(135deg, rgba(37, 99, 235, 0.08), rgba(6, 182, 212, 0.08));
+        border-bottom: 1px solid var(--pet-border);
+    }
+
+    .assistant-avatar {
+        width: 42px;
+        height: 42px;
+        border-radius: 12px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(135deg, var(--pet-primary), var(--pet-cyan));
+        color: #fff;
+        font-size: 1.2rem;
+        box-shadow: var(--pet-glow-cyan);
+        flex-shrink: 0;
+    }
+
+    .status-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #10b981;
+        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65);
+        animation: pulseDot 2s infinite;
+        display: inline-block;
+    }
+
+    @keyframes pulseDot {
+        0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6); }
+        70% { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+
+    .chat-messages {
+        flex: 1 1 auto;
+        overflow-y: auto;
+        padding: 1.25rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        background: var(--pet-surface-muted);
+        scroll-behavior: smooth;
+    }
+
+    .msg-row {
+        display: flex;
+        gap: 0.65rem;
+        align-items: flex-end;
+        max-width: 84%;
+        animation: msgFadeIn 0.22s ease;
+    }
+
+    @keyframes msgFadeIn {
+        from { opacity: 0; transform: translateY(6px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .msg-row.user {
+        align-self: flex-end;
+        flex-direction: row-reverse;
+    }
+
+    .msg-row.assistant {
+        align-self: flex-start;
+    }
+
+    .msg-mini-avatar {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.82rem;
+        flex-shrink: 0;
+    }
+
+    .msg-row.assistant .msg-mini-avatar {
+        background: linear-gradient(135deg, var(--pet-primary), var(--pet-indigo));
+        color: #fff;
+    }
+
+    .msg-row.user .msg-mini-avatar {
+        background: var(--pet-primary-soft);
+        color: var(--pet-primary);
+        border: 1px solid var(--pet-primary-border);
+    }
+
+    .msg-bubble {
+        padding: 0.8rem 1rem;
+        border-radius: 16px;
+        font-size: 0.93rem;
+        line-height: 1.5;
+        white-space: pre-line;
+        word-break: break-word;
+    }
+
+    .msg-row.assistant .msg-bubble {
+        background: var(--pet-surface);
+        color: var(--pet-text);
+        border: 1px solid var(--pet-border);
+        border-bottom-left-radius: 4px;
+        box-shadow: var(--pet-shadow-sm);
+    }
+
+    .msg-row.user .msg-bubble {
+        background: linear-gradient(135deg, #2563eb, #0ea5e9);
+        color: #fff;
+        border-bottom-right-radius: 4px;
+        box-shadow: 0 6px 18px rgba(37, 99, 235, 0.24);
+    }
+
+    .msg-meta {
+        font-size: 0.7rem;
+        color: var(--pet-text-muted);
+        margin-top: 0.25rem;
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+    }
+
+    .msg-row.user .msg-meta {
+        justify-content: flex-end;
+    }
+
+    .intent-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        padding: 0.1rem 0.5rem;
+        border-radius: 999px;
+        font-size: 0.66rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        background: var(--pet-primary-soft);
+        color: var(--pet-primary);
+        border: 1px solid var(--pet-primary-border);
+    }
+
+    .typing-dots {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 0.15rem 0.1rem;
+    }
+
+    .typing-dots span {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--pet-primary);
+        opacity: 0.45;
+        animation: typingBounce 1.2s infinite ease-in-out;
+    }
+
+    .typing-dots span:nth-child(2) { animation-delay: 0.16s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.32s; }
+
+    @keyframes typingBounce {
+        0%, 80%, 100% { transform: translateY(0); opacity: 0.35; }
+        40% { transform: translateY(-5px); opacity: 1; }
+    }
+
+    .prompt-strip {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+        padding: 0.7rem 1.15rem;
+        background: var(--pet-surface);
+        border-top: 1px solid var(--pet-border);
+    }
+
+    .prompt-chip {
+        border: 1px solid var(--pet-border-strong);
+        background: var(--pet-surface-muted);
+        color: var(--pet-text-secondary);
+        border-radius: 999px;
+        padding: 0.32rem 0.78rem;
+        font-size: 0.78rem;
+        font-weight: 500;
+        transition: var(--pet-transition);
+        cursor: pointer;
+    }
+
+    .prompt-chip:hover {
+        border-color: var(--pet-primary);
+        background: var(--pet-primary-soft);
+        color: var(--pet-primary);
+        transform: translateY(-1px);
+    }
+
+    .assistant-composer {
+        padding: 0.85rem 1.15rem;
+        background: var(--pet-surface);
+        border-top: 1px solid var(--pet-border);
+    }
+
+    .assistant-input {
+        background: var(--pet-surface-muted);
+        border: 1px solid var(--pet-border-strong);
+        color: var(--pet-text);
+        border-radius: 12px;
+        padding: 0.65rem 0.95rem;
+    }
+
+    .assistant-input:focus {
+        background: var(--pet-surface);
+        color: var(--pet-text);
+        border-color: var(--pet-primary);
+        box-shadow: var(--pet-focus-ring);
+    }
+
+    .assistant-input::placeholder {
+        color: var(--pet-text-muted);
+    }
+
+    .quick-info-card {
+        background: var(--pet-surface);
+        border: 1px solid var(--pet-border);
+        border-radius: var(--pet-radius);
+        box-shadow: var(--pet-shadow-sm);
+    }
+
+    @media (max-width: 767.98px) {
+        .msg-row { max-width: 95%; }
+        .assistant-shell { height: calc(100vh - 180px); min-height: 460px; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-12 col-xl-8">
+        <div class="assistant-shell">
+            <!-- Header -->
+            <div class="assistant-header">
+                <div class="d-flex align-items-center gap-3 min-w-0">
+                    <span class="assistant-avatar"><i class="bi bi-stars"></i></span>
+                    <div class="min-w-0">
+                        <div class="fw-bold d-flex align-items-center gap-2">
+                            <span>FinPulse Local Assistant</span>
+                            <span class="status-dot" title="Online"></span>
+                        </div>
+                        <div class="small text-muted text-truncate">
+                            100% deterministic SQL engine &bull; Zero external APIs &bull; Live data
+                        </div>
+                    </div>
+                </div>
+                <button type="button" id="clearChatBtn" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap">
+                    <i class="bi bi-trash3"></i>
+                    <span class="d-none d-sm-inline">Clear Chat</span>
+                </button>
+            </div>
+
+            <!-- Messages Canvas -->
+            <div id="chatMessages" class="chat-messages" aria-live="polite">
+                <div class="msg-row assistant" data-welcome="true">
+                    <span class="msg-mini-avatar"><i class="bi bi-stars"></i></span>
+                    <div>
+                        <div class="msg-bubble">Hi {{ current_user.first_name if current_user and current_user.first_name else 'there' }}! I can answer questions directly from your live expense, income, budget, recurring bill, subscription, and savings goal records.
+
+Try tapping one of the quick prompts below or type your own question.</div>
+                        <div class="msg-meta">
+                            <span class="intent-pill"><i class="bi bi-shield-check"></i> Private &amp; Local</span>
+                            <span>Just now</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Prompt Chips -->
+            <div id="promptStrip" class="prompt-strip" aria-label="Quick prompt suggestions">
+                {% for q in quick_questions[:6] %}
+                    <button type="button" class="prompt-chip" data-prompt="{{ q }}">{{ q }}</button>
+                {% endfor %}
+            </div>
+
+            <!-- Input Composer -->
+            <form id="assistantForm" class="assistant-composer" autocomplete="off">
+                <input type="hidden" id="assistantCsrf" value="{{ csrf_token() }}">
+                <div class="input-group gap-2">
+                    <input
+                        type="text"
+                        id="questionInput"
+                        class="form-control assistant-input"
+                        placeholder="Ask e.g. 'How much did I spend on Food?' or 'How much budget remains?'"
+                        maxlength="300"
+                        aria-label="Ask a financial question"
+                        required
+                    >
+                    <button type="submit" id="sendBtn" class="btn btn-primary px-3 px-md-4 d-inline-flex align-items-center gap-2 rounded-3">
+                        <i class="bi bi-send-fill"></i>
+                        <span class="d-none d-sm-inline">Ask</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Right Helper Panel -->
+    <div class="col-12 col-xl-4">
+        <div class="quick-info-card p-3 p-md-4 mb-3">
+            <h2 class="h6 fw-bold mb-3 d-flex align-items-center gap-2">
+                <i class="bi bi-lightning-charge text-primary"></i> Supported Questions
+            </h2>
+            <div class="d-flex flex-column gap-2">
+                {% for q in quick_questions %}
+                    <button type="button" class="prompt-chip text-start w-100 rounded-3 py-2 px-3" data-prompt="{{ q }}">
+                        <i class="bi bi-chat-right-text me-2 text-primary"></i>{{ q }}
+                    </button>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="quick-info-card p-3 p-md-4">
+            <h2 class="h6 fw-bold mb-2 d-flex align-items-center gap-2">
+                <i class="bi bi-tag text-info"></i> Category Queries
+            </h2>
+            <p class="small text-muted mb-2">
+                Ask about any of your 9 categories — optionally add <em>last month</em>, <em>this year</em>, or <em>all time</em>.
+            </p>
+            <div class="d-flex flex-wrap gap-1">
+                {% for cat in ['Food', 'Groceries', 'Transportation', 'Clothing', 'Household', 'Rent', 'Bills and Taxes', 'Vacations', 'Miscellaneous'] %}
+                    <button type="button" class="prompt-chip py-1 px-2" data-prompt="How much did I spend on {{ cat }}?">
+                        {{ cat }}
+                    </button>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const form = document.getElementById("assistantForm");
+    const input = document.getElementById("questionInput");
+    const sendBtn = document.getElementById("sendBtn");
+    const messagesEl = document.getElementById("chatMessages");
+    const promptStrip = document.getElementById("promptStrip");
+    const clearBtn = document.getElementById("clearChatBtn");
+    const csrfInput = document.getElementById("assistantCsrf");
+    const askUrl = "{{ url_for('assistant.api_ask') }}";
+    const welcomeNode = messagesEl.querySelector("[data-welcome='true']").cloneNode(true);
+
+    let isBusy = false;
+
+    function formatTime() {
+        return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function scrollToBottom() {
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function appendMessage(role, text, intentLabel) {
+        const row = document.createElement("div");
+        row.className = "msg-row " + role;
+
+        const avatar = document.createElement("span");
+        avatar.className = "msg-mini-avatar";
+        const icon = document.createElement("i");
+        icon.className = role === "assistant" ? "bi bi-stars" : "bi bi-person-fill";
+        avatar.appendChild(icon);
+
+        const bodyWrap = document.createElement("div");
+        const bubble = document.createElement("div");
+        bubble.className = "msg-bubble";
+        bubble.textContent = text;
+
+        const meta = document.createElement("div");
+        meta.className = "msg-meta";
+        if (role === "assistant" && intentLabel) {
+            const pill = document.createElement("span");
+            pill.className = "intent-pill";
+            pill.textContent = intentLabel.replace(/_/g, " ");
+            meta.appendChild(pill);
+        }
+        const timeSpan = document.createElement("span");
+        timeSpan.textContent = formatTime();
+        meta.appendChild(timeSpan);
+
+        bodyWrap.appendChild(bubble);
+        bodyWrap.appendChild(meta);
+        row.appendChild(avatar);
+        row.appendChild(bodyWrap);
+
+        messagesEl.appendChild(row);
+        scrollToBottom();
+        return row;
+    }
+
+    function showTyping() {
+        const row = document.createElement("div");
+        row.className = "msg-row assistant";
+        row.id = "typingIndicator";
+
+        const avatar = document.createElement("span");
+        avatar.className = "msg-mini-avatar";
+        const icon = document.createElement("i");
+        icon.className = "bi bi-stars";
+        avatar.appendChild(icon);
+
+        const bubble = document.createElement("div");
+        bubble.className = "msg-bubble";
+        const dots = document.createElement("div");
+        dots.className = "typing-dots";
+        dots.appendChild(document.createElement("span"));
+        dots.appendChild(document.createElement("span"));
+        dots.appendChild(document.createElement("span"));
+        bubble.appendChild(dots);
+
+        row.appendChild(avatar);
+        row.appendChild(bubble);
+        messagesEl.appendChild(row);
+        scrollToBottom();
+        return row;
+    }
+
+    function hideTyping() {
+        const el = document.getElementById("typingIndicator");
+        if (el) el.remove();
+    }
+
+    function updatePromptChips(suggestions) {
+        if (!Array.isArray(suggestions) || suggestions.length === 0) return;
+        promptStrip.innerHTML = "";
+        suggestions.slice(0, 6).forEach(function (q) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "prompt-chip";
+            btn.setAttribute("data-prompt", q);
+            btn.textContent = q;
+            promptStrip.appendChild(btn);
+        });
+    }
+
+    async function askQuestion(question) {
+        const trimmed = (question || "").trim();
+        if (!trimmed || isBusy) return;
+
+        isBusy = true;
+        sendBtn.disabled = true;
+        input.value = "";
+
+        appendMessage("user", trimmed);
+        showTyping();
+
+        try {
+            const response = await fetch(askUrl, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": csrfInput ? csrfInput.value : ""
+                },
+                body: JSON.stringify({ question: trimmed })
+            });
+
+            const data = await response.json().catch(function () { return {}; });
+            hideTyping();
+
+            if (!response.ok) {
+                appendMessage(
+                    "assistant",
+                    data.answer || data.error || "Sorry, I couldn't process that request right now. Please try again.",
+                    data.intent || "error"
+                );
+            } else {
+                appendMessage(
+                    "assistant",
+                    data.answer || "No answer was returned.",
+                    data.intent || "info"
+                );
+                if (data.suggestions) {
+                    updatePromptChips(data.suggestions);
+                }
+            }
+        } catch (err) {
+            hideTyping();
+            appendMessage(
+                "assistant",
+                "Network error while contacting the finance assistant. Please try again.",
+                "error"
+            );
+        } finally {
+            isBusy = false;
+            sendBtn.disabled = false;
+            input.focus();
+        }
+    }
+
+    form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        askQuestion(input.value);
+    });
+
+    document.addEventListener("click", function (e) {
+        const chip = e.target.closest("[data-prompt]");
+        if (chip) {
+            askQuestion(chip.getAttribute("data-prompt"));
+        }
+    });
+
+    clearBtn.addEventListener("click", function () {
+        messagesEl.innerHTML = "";
+        messagesEl.appendChild(welcomeNode.cloneNode(true));
+        scrollToBottom();
+    });
+});
+</script>
+{% endblock %}

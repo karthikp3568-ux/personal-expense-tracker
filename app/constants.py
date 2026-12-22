@@ -121,3 +121,31 @@ SORT_LABELS = [
     ("amount_desc", "Amount (Highest First)"),
     ("amount_asc", "Amount (Lowest First)"),
 ]
+
+SUBSCRIPTION_CYCLES = [
+    ("weekly", "Weekly"),
+    ("monthly", "Monthly"),
+    ("quarterly", "Quarterly"),
+    ("yearly", "Yearly"),
+]
+
+VALID_SUBSCRIPTION_CYCLES = [c[0] for c in SUBSCRIPTION_CYCLES]
+
+CURRENCY_CHOICES = [
+    ("₹", "INR (₹) — Indian Rupee"),
+    ("$", "USD ($) — US Dollar"),
+    ("€", "EUR (€) — Euro"),
+    ("£", "GBP (£) — British Pound"),
+    ("¥", "JPY (¥) — Japanese Yen"),
+    ("A$", "AUD (A$) — Australian Dollar"),
+    ("C$", "CAD (C$) — Canadian Dollar"),
+]
+
+VALID_CURRENCIES = [c[0] for c in CURRENCY_CHOICES]
+
+THEME_CHOICES = [
+    ("light", "Light (Clean Financial)"),
+    ("dark", "Dark (Cyber-Slate)"),
+]
+
+VALID_THEMES = [t[0] for t in THEME_CHOICES]

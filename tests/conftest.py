@@ -71,7 +71,9 @@ CREATE TABLE IF NOT EXISTS recurring_expenses (
     category TEXT NOT NULL,
     description TEXT NOT NULL,
     frequency TEXT NOT NULL CHECK (frequency IN ('daily', 'weekly', 'monthly', 'yearly')),
+    kind TEXT NOT NULL DEFAULT 'expense',
     next_due_date DATE NOT NULL,
+    last_processed_date DATE NULL,
     is_active INTEGER NOT NULL DEFAULT 1,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -97,6 +99,98 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     details TEXT NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS subscriptions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'Bills and Taxes',
+    price NUMERIC(12, 2) NOT NULL CHECK (price > 0),
+    billing_cycle TEXT NOT NULL DEFAULT 'monthly' CHECK (billing_cycle IN ('weekly', 'monthly', 'quarterly', 'yearly')),
+    renewal_date DATE NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'cancelled')),
+    notes TEXT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    notif_type TEXT NOT NULL,
+    title TEXT NOT NULL,
+    message TEXT NOT NULL,
+    severity TEXT NOT NULL DEFAULT 'info',
+    dedup_key TEXT NULL,
+    is_read INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(user_id, dedup_key),
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS user_settings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL UNIQUE,
+    currency_symbol TEXT NOT NULL DEFAULT '₹',
+    theme TEXT NOT NULL DEFAULT 'light',
+    notify_budget INTEGER NOT NULL DEFAULT 1,
+    notify_recurring INTEGER NOT NULL DEFAULT 1,
+    notify_subscriptions INTEGER NOT NULL DEFAULT 1,
+    notify_goals INTEGER NOT NULL DEFAULT 1,
+    notify_summary INTEGER NOT NULL DEFAULT 1,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS expense_groups (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    description TEXT NULL,
+    created_by INTEGER NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS group_members (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    group_id INTEGER NOT NULL,
+    user_id INTEGER NULL,
+    display_name TEXT NOT NULL,
+    email TEXT NULL,
+    added_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (group_id) REFERENCES expense_groups (id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS group_expenses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    group_id INTEGER NOT NULL,
+    paid_by_member_id INTEGER NOT NULL,
+    description TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'Miscellaneous',
+    amount NUMERIC(12, 2) NOT NULL CHECK (amount > 0),
+    split_type TEXT NOT NULL DEFAULT 'equal',
+    expense_date DATE NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (group_id) REFERENCES expense_groups (id) ON DELETE CASCADE,
+    FOREIGN KEY (paid_by_member_id) REFERENCES group_members (id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS group_splits (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    group_expense_id INTEGER NOT NULL,
+    member_id INTEGER NOT NULL,
+    share_amount NUMERIC(12, 2) NOT NULL,
+    FOREIGN KEY (group_expense_id) REFERENCES group_expenses (id) ON DELETE CASCADE,
+    FOREIGN KEY (member_id) REFERENCES group_members (id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS group_settlements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    group_id INTEGER NOT NULL,
+    from_member_id INTEGER NOT NULL,
+    to_member_id INTEGER NOT NULL,
+    amount NUMERIC(12, 2) NOT NULL CHECK (amount > 0),
+    settled_date DATE NOT NULL,
+    note TEXT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (group_id) REFERENCES expense_groups (id) ON DELETE CASCADE,
+    FOREIGN KEY (from_member_id) REFERENCES group_members (id) ON DELETE CASCADE,
+    FOREIGN KEY (to_member_id) REFERENCES group_members (id) ON DELETE CASCADE
 );
 """
 
@@ -126,7 +220,11 @@ def _normalize_row(row_dict):
         "last_tx_date",
         "income_date",
         "next_due_date",
+        "last_processed_date",
         "target_date",
+        "renewal_date",
+        "expense_date",
+        "settled_date",
     }
     normalized = {}
     for key, val in row_dict.items():
@@ -239,6 +337,14 @@ def app(tmp_path, monkeypatch):
         with conn.cursor() as cursor:
             cursor.execute("SET FOREIGN_KEY_CHECKS = 0")
             for tbl in (
+                "group_settlements",
+                "group_splits",
+                "group_expenses",
+                "group_members",
+                "expense_groups",
+                "user_settings",
+                "notifications",
+                "subscriptions",
                 "audit_logs",
                 "goals",
                 "recurring_expenses",
@@ -258,6 +364,14 @@ def app(tmp_path, monkeypatch):
         with conn.cursor() as cursor:
             cursor.execute("SET FOREIGN_KEY_CHECKS = 0")
             for tbl in (
+                "group_settlements",
+                "group_splits",
+                "group_expenses",
+                "group_members",
+                "expense_groups",
+                "user_settings",
+                "notifications",
+                "subscriptions",
                 "audit_logs",
                 "goals",
                 "recurring_expenses",

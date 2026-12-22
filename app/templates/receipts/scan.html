@@ -1,0 +1,330 @@
+{% extends "base.html" %}
+{% block title %}Scan Receipt{% endblock %}
+{% block page_heading %}Receipt Scanner{% endblock %}
+{% block page_subheading %}Upload a receipt image to extract or confirm expense details before saving{% endblock %}
+
+{% block extra_css %}
+<style>
+    .receipt-dropzone {
+        border: 2px dashed var(--pet-border-strong);
+        border-radius: 16px;
+        background: var(--pet-surface-muted);
+        transition: var(--pet-transition);
+        cursor: pointer;
+    }
+
+    .receipt-dropzone:hover,
+    .receipt-dropzone.is-dragover {
+        border-color: var(--pet-primary);
+        background: var(--pet-primary-soft);
+    }
+
+    .receipt-preview-box {
+        border: 1px solid var(--pet-border);
+        border-radius: 14px;
+        background: var(--pet-surface-muted);
+        overflow: hidden;
+        max-height: 360px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .receipt-preview-box img {
+        max-height: 340px;
+        width: auto;
+        max-width: 100%;
+        object-fit: contain;
+    }
+
+    .ocr-raw-box {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 0.78rem;
+        background: var(--pet-surface-muted);
+        border: 1px solid var(--pet-border);
+        border-radius: 10px;
+        max-height: 180px;
+        overflow-y: auto;
+        white-space: pre-wrap;
+        color: var(--pet-text-secondary);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- Left Column: Upload Dropzone & Preview -->
+    <div class="col-12 col-lg-5">
+        <div class="pet-card h-100">
+            <div class="pet-card-header border-bottom pb-3">
+                <div>
+                    <h2 class="pet-card-title">Upload Receipt Image</h2>
+                    <p class="pet-card-subtitle">PNG, JPG, JPEG, or WEBP (max 8 MB)</p>
+                </div>
+                <span class="kpi-icon kpi-icon-blue"><i class="bi bi-camera"></i></span>
+            </div>
+            <div class="pet-card-body">
+                <form method="POST" action="{{ url_for('receipts.scan') }}" enctype="multipart/form-data" id="receiptUploadForm">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <label for="receipt_file" class="receipt-dropzone w-100 p-4 text-center d-block mb-3" id="receiptDropzone">
+                        <div class="mb-2">
+                            <span class="d-inline-flex align-items-center justify-content-center rounded-circle bg-primary-subtle text-primary" style="width: 56px; height: 56px; font-size: 1.5rem;">
+                                <i class="bi bi-receipt-cutoff"></i>
+                            </span>
+                        </div>
+                        <div class="fw-bold mb-1">Drag &amp; drop receipt here, or click to browse</div>
+                        <div class="small text-muted mb-2">Validated securely with Pillow before review</div>
+                        <div id="selectedFileBadge" class="badge rounded-pill bg-primary-subtle text-primary px-3 py-2 d-none"></div>
+                        <input type="file" id="receipt_file" name="receipt" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" class="visually-hidden" required>
+                    </label>
+
+                    <!-- Client-side instant preview -->
+                    <div id="clientPreviewWrap" class="mb-3 d-none">
+                        <div class="small fw-semibold text-muted mb-1">Selected Image Preview</div>
+                        <div class="receipt-preview-box p-2">
+                            <img id="clientPreviewImg" src="" alt="Receipt preview">
+                        </div>
+                    </div>
+
+                    <!-- Server-side validated preview -->
+                    {% if scan_result and scan_result.preview_uri %}
+                        <div id="serverPreviewWrap" class="mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="small fw-semibold text-muted">Validated Receipt</span>
+                                <span class="badge rounded-pill bg-secondary-subtle text-secondary">
+                                    {{ scan_result.image_info.format }} &bull; {{ scan_result.image_info.width }}&times;{{ scan_result.image_info.height }}px
+                                </span>
+                            </div>
+                            <div class="receipt-preview-box p-2">
+                                <img src="{{ scan_result.preview_uri }}" alt="Validated receipt image">
+                            </div>
+                        </div>
+                    {% endif %}
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary flex-grow-1 d-inline-flex align-items-center justify-content-center gap-2">
+                            <i class="bi bi-upc-scan"></i>
+                            <span>Scan &amp; Validate</span>
+                        </button>
+                        {% if scan_result %}
+                            <a href="{{ url_for('receipts.scan') }}" class="btn btn-outline-secondary" title="Start over">
+                                <i class="bi bi-arrow-clockwise"></i>
+                            </a>
+                        {% endif %}
+                    </div>
+                </form>
+
+                {% if scan_result and scan_result.raw_text %}
+                    <div class="mt-3 pt-3 border-top">
+                        <button class="btn btn-sm btn-outline-secondary w-100 d-flex justify-content-between align-items-center" type="button" data-bs-toggle="collapse" data-bs-target="#rawOcrCollapse" aria-expanded="false" aria-controls="rawOcrCollapse">
+                            <span><i class="bi bi-file-text me-1"></i> View Extracted OCR Text</span>
+                            <i class="bi bi-chevron-down"></i>
+                        </button>
+                        <div class="collapse mt-2" id="rawOcrCollapse">
+                            <div class="ocr-raw-box p-3">{{ scan_result.raw_text }}</div>
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: OCR Status Banner & Editable Confirmation Form -->
+    <div class="col-12 col-lg-7">
+        <div class="pet-card h-100">
+            <div class="pet-card-header border-bottom pb-3">
+                <div>
+                    <h2 class="pet-card-title">Review &amp; Confirm Expense</h2>
+                    <p class="pet-card-subtitle">Verify every field carefully before saving to your ledger.</p>
+                </div>
+                <span class="kpi-icon kpi-icon-teal"><i class="bi bi-check2-square"></i></span>
+            </div>
+            <div class="pet-card-body">
+                <!-- Honest OCR Status Banner -->
+                {% if scan_result %}
+                    {% if scan_result.ocr_available %}
+                        <div class="alert alert-success border-0 d-flex align-items-start gap-2 mb-4" role="status">
+                            <i class="bi bi-check-circle-fill mt-1"></i>
+                            <div class="small">
+                                <div class="fw-bold">OCR extraction completed ({{ scan_result.filename }})</div>
+                                <div>Details below were parsed using local Tesseract OCR. Please review and adjust anything before saving.</div>
+                            </div>
+                        </div>
+                    {% else %}
+                        <div class="alert alert-warning border-0 d-flex align-items-start gap-2 mb-4" role="alert">
+                            <i class="bi bi-exclamation-triangle-fill mt-1"></i>
+                            <div class="small">
+                                <div class="fw-bold">OCR Engine Unavailable &mdash; Manual Confirmation Needed</div>
+                                <div>{{ scan_result.warning }}</div>
+                                {% if scan_result.hints_source == 'filename' %}
+                                    <div class="mt-1 fw-semibold">
+                                        <i class="bi bi-info-circle me-1"></i>Some hints were pre-filled from the filename <code>{{ scan_result.filename }}</code>.
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    {% endif %}
+                {% else %}
+                    <div class="alert alert-info border-0 d-flex align-items-start gap-2 mb-4" role="status">
+                        <i class="bi bi-info-circle-fill mt-1"></i>
+                        <div class="small">
+                            Upload a receipt image on the left to validate it and attempt local OCR extraction, or enter the receipt details directly below.
+                        </div>
+                    </div>
+                {% endif %}
+
+                <!-- Editable Confirmation Form -->
+                <form method="POST" action="{{ url_for('receipts.confirm') }}" id="receiptConfirmForm">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <div class="row g-3">
+                        <div class="col-12 col-md-7">
+                            <label for="merchant" class="form-label fw-semibold small">Merchant / Vendor</label>
+                            <input
+                                type="text"
+                                class="form-control"
+                                id="merchant"
+                                name="merchant"
+                                maxlength="120"
+                                placeholder="e.g., FreshMart Supermarket"
+                                value="{{ form_data.merchant if form_data else '' }}"
+                            >
+                        </div>
+
+                        <div class="col-12 col-md-5">
+                            <label for="amount" class="form-label fw-semibold small">Amount ({{ currency_symbol }}) <span class="text-danger">*</span></label>
+                            <input
+                                type="number"
+                                step="0.01"
+                                min="0.01"
+                                max="9999999999.99"
+                                class="form-control"
+                                id="amount"
+                                name="amount"
+                                placeholder="0.00"
+                                value="{{ form_data.amount if form_data else '' }}"
+                                required
+                            >
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label for="category" class="form-label fw-semibold small">Category <span class="text-danger">*</span></label>
+                            <select class="form-select" id="category" name="category" required>
+                                {% set selected_cat = form_data.category if form_data else 'Miscellaneous' %}
+                                {% for cat in categories %}
+                                    <option value="{{ cat }}" {% if cat == selected_cat %}selected{% endif %}>{{ cat }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label for="transaction_date" class="form-label fw-semibold small">Transaction Date <span class="text-danger">*</span></label>
+                            <input
+                                type="date"
+                                class="form-control"
+                                id="transaction_date"
+                                name="transaction_date"
+                                value="{{ form_data.transaction_date if form_data else today_iso }}"
+                                required
+                            >
+                        </div>
+
+                        <div class="col-12">
+                            <label for="description" class="form-label fw-semibold small">Description / Notes <span class="text-danger">*</span></label>
+                            <input
+                                type="text"
+                                class="form-control"
+                                id="description"
+                                name="description"
+                                maxlength="255"
+                                placeholder="e.g., Weekly groceries receipt"
+                                value="{{ form_data.description if form_data else '' }}"
+                                required
+                            >
+                            <div class="form-text">Saved directly to your expense history and logged as <code>receipt.imported</code>.</div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-4 pt-3 border-top">
+                        <a href="{{ url_for('expenses.history') }}" class="btn btn-light border">
+                            <i class="bi bi-arrow-left me-1"></i> Back to History
+                        </a>
+                        <button type="submit" class="btn btn-success px-4 d-inline-flex align-items-center gap-2">
+                            <i class="bi bi-check-circle-fill"></i>
+                            <span>Confirm &amp; Save Expense</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const dropzone = document.getElementById("receiptDropzone");
+    const fileInput = document.getElementById("receipt_file");
+    const fileBadge = document.getElementById("selectedFileBadge");
+    const previewWrap = document.getElementById("clientPreviewWrap");
+    const previewImg = document.getElementById("clientPreviewImg");
+    const serverPreviewWrap = document.getElementById("serverPreviewWrap");
+    const merchantInput = document.getElementById("merchant");
+    const descInput = document.getElementById("description");
+
+    if (merchantInput && descInput) {
+        merchantInput.addEventListener("blur", function () {
+            if (!descInput.value.trim() && merchantInput.value.trim()) {
+                descInput.value = merchantInput.value.trim();
+            }
+        });
+    }
+
+    if (!dropzone || !fileInput) return;
+
+    function handleFiles(files) {
+        if (!files || files.length === 0) return;
+        const file = files[0];
+        fileBadge.textContent = file.name;
+        fileBadge.classList.remove("d-none");
+
+        if (file.type && file.type.startsWith("image/")) {
+            const reader = new FileReader();
+            reader.onload = function (evt) {
+                previewImg.src = evt.target.result;
+                previewWrap.classList.remove("d-none");
+                if (serverPreviewWrap) serverPreviewWrap.classList.add("d-none");
+            };
+            reader.readAsDataURL(file);
+        }
+    }
+
+    fileInput.addEventListener("change", function () {
+        handleFiles(fileInput.files);
+    });
+
+    ["dragenter", "dragover"].forEach(function (evtName) {
+        dropzone.addEventListener(evtName, function (e) {
+            e.preventDefault();
+            dropzone.classList.add("is-dragover");
+        });
+    });
+
+    ["dragleave", "drop"].forEach(function (evtName) {
+        dropzone.addEventListener(evtName, function (e) {
+            e.preventDefault();
+            dropzone.classList.remove("is-dragover");
+        });
+    });
+
+    dropzone.addEventListener("drop", function (e) {
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+            fileInput.files = e.dataTransfer.files;
+            handleFiles(fileInput.files);
+        }
+    });
+});
+</script>
+{% endblock %}

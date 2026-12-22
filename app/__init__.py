@@ -36,22 +36,39 @@ def create_app(config_name=None, config_override=None):
     db_module.init_db_hooks(app)
 
     # Register Jinja helpers & filters
+    def _current_currency():
+        if session.get("currency_symbol"):
+            return session["currency_symbol"]
+        return app.config.get("CURRENCY_SYMBOL", "₹")
+
     app.jinja_env.filters["currency"] = lambda val: _format_currency(
-        val, app.config.get("CURRENCY_SYMBOL", "₹")
+        val, _current_currency()
     )
 
     @app.context_processor
     def inject_globals():
         current_user = None
+        unread_notifications_count = 0
+        user_currency = app.config.get("CURRENCY_SYMBOL", "₹")
         user_id = session.get("user_id")
         if user_id:
             try:
                 current_user = user_model.get_user_by_id(user_id)
+                from app.models import notification_model, settings_model
+
+                unread_notifications_count = notification_model.count_unread(user_id)
+                if session.get("currency_symbol"):
+                    user_currency = session["currency_symbol"]
+                else:
+                    prefs = settings_model.get_settings(user_id)
+                    user_currency = prefs.get("currency_symbol", user_currency)
+                    session["currency_symbol"] = user_currency
             except Exception:
                 current_user = None
         return {
             "app_name": app.config.get("APP_NAME", "Personal Expense Tracker"),
-            "currency_symbol": app.config.get("CURRENCY_SYMBOL", "₹"),
+            "currency_symbol": user_currency,
+            "unread_notifications_count": unread_notifications_count,
             "current_user": current_user,
             "category_icons": CATEGORY_ICONS,
             "category_colors": CATEGORY_COLORS,
@@ -69,7 +86,9 @@ def create_app(config_name=None, config_override=None):
         return response
 
     # Register blueprints
+    from app.routes.advanced_report_routes import adv_report_bp
     from app.routes.analytics_routes import analytics_bp
+    from app.routes.assistant_routes import assistant_bp
     from app.routes.auth_routes import auth_bp
     from app.routes.budget_routes import budget_bp
     from app.routes.dashboard_routes import dashboard_bp
@@ -78,8 +97,13 @@ def create_app(config_name=None, config_override=None):
     from app.routes.income_routes import income_bp
     from app.routes.insights_routes import insights_bp
     from app.routes.main_routes import main_bp
+    from app.routes.notification_routes import notification_bp
     from app.routes.ops_routes import ops_bp, register_metrics_hooks
+    from app.routes.receipt_routes import receipt_bp
     from app.routes.recurring_routes import recurring_bp
+    from app.routes.settings_routes import settings_bp
+    from app.routes.shared_routes import shared_bp
+    from app.routes.subscription_routes import subscription_bp
     from app.routes.transfer_routes import transfer_bp
 
     app.register_blueprint(main_bp)
@@ -87,12 +111,19 @@ def create_app(config_name=None, config_override=None):
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(expense_bp)
     app.register_blueprint(transfer_bp)
+    app.register_blueprint(adv_report_bp)
     app.register_blueprint(analytics_bp)
     app.register_blueprint(budget_bp)
     app.register_blueprint(income_bp)
     app.register_blueprint(recurring_bp)
+    app.register_blueprint(subscription_bp)
     app.register_blueprint(goal_bp)
     app.register_blueprint(insights_bp)
+    app.register_blueprint(assistant_bp)
+    app.register_blueprint(receipt_bp)
+    app.register_blueprint(shared_bp)
+    app.register_blueprint(notification_bp)
+    app.register_blueprint(settings_bp)
     app.register_blueprint(ops_bp)
 
     register_metrics_hooks(app)
