@@ -22,6 +22,7 @@ class BaseConfig:
     CURRENCY_SYMBOL = os.environ.get("CURRENCY_SYMBOL", "₹")
     MAX_CONTENT_LENGTH = int(os.environ.get("MAX_CONTENT_LENGTH", str(8 * 1024 * 1024)))
     METRICS_TOKEN = os.environ.get("METRICS_TOKEN") or None
+    DEMO_LOGIN_ENABLED = _as_bool(os.environ.get("DEMO_LOGIN_ENABLED"), True)
 
     # Session hardening
     SESSION_COOKIE_HTTPONLY = True

@@ -21,6 +21,15 @@
                         <span>Create Free Account</span>
                         <i class="bi bi-arrow-right"></i>
                     </a>
+                    {% if demo_login_enabled %}
+                    <form method="POST" action="{{ url_for('auth.demo_login') }}" class="d-inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-success btn-lg px-4 d-inline-flex align-items-center gap-2 shadow-sm">
+                            <i class="bi bi-play-circle-fill"></i>
+                            <span>Demo Account Test Run</span>
+                        </button>
+                    </form>
+                    {% endif %}
                     <a href="{{ url_for('auth.login') }}" class="btn btn-outline-secondary btn-lg px-4 bg-white">
                         Sign In
                     </a>

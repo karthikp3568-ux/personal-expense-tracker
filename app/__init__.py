@@ -69,6 +69,7 @@ def create_app(config_name=None, config_override=None):
             "app_name": app.config.get("APP_NAME", "Personal Expense Tracker"),
             "currency_symbol": user_currency,
             "unread_notifications_count": unread_notifications_count,
+            "demo_login_enabled": bool(app.config.get("DEMO_LOGIN_ENABLED", True)),
             "current_user": current_user,
             "category_icons": CATEGORY_ICONS,
             "category_colors": CATEGORY_COLORS,
