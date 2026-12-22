@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+{% block title %}Savings Goals{% endblock %}
+{% block page_heading %}Savings Goals{% endblock %}
+{% block page_subheading %}Visualize milestones, track monthly savings targets, and fund your ambitions{% endblock %}
+
+{% block content %}
+{% set goal_list = goals if goals is defined and goals else [] %}
+{% set s = summary if summary is defined and summary else {} %}
+{% set total_target = s.get('total_target', 0) if s is mapping else (s.total_target if s.total_target is defined else 0) %}
+{% set total_saved = s.get('total_saved', 0) if s is mapping else (s.total_saved if s.total_saved is defined else 0) %}
+{% set overall_pct = s.get('overall_completion', s.get('overall_percent', (total_saved / total_target * 100) if total_target else 0)) if s is mapping else (s.overall_completion if s.overall_completion is defined else 0) %}
+{% set completed_count = s.get('completed_count', s.get('completed_goals', 0)) if s is mapping else (s.completed_count if s.completed_count is defined else 0) %}
+
+<!-- Summary KPI Strip -->
+<div class="row g-3 g-lg-4 mb-4">
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">Total Target</div>
+                    <div class="kpi-value">{{ total_target|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-blue"><i class="bi bi-bullseye"></i></span>
+            </div>
+            <div class="kpi-meta">
+                Across {{ goal_list|length }} active goal{{ '' if goal_list|length == 1 else 's' }}
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">Total Saved</div>
+                    <div class="kpi-value text-success">{{ total_saved|currency }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-teal"><i class="bi bi-piggy-bank"></i></span>
+            </div>
+            <div class="kpi-meta">
+                {{ ([total_target - total_saved, 0]|max)|currency }} left to fund
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">Overall Completion</div>
+                    <div class="kpi-value">{{ overall_pct|round(1) }}%</div>
+                </div>
+                <span class="kpi-icon kpi-icon-purple"><i class="bi bi-pie-chart"></i></span>
+            </div>
+            <div class="kpi-meta">
+                <div class="progress mt-1" style="height: 6px; border-radius: 999px;">
+                    <div class="progress-bar" role="progressbar" style="width: {{ [overall_pct, 100]|min|round(1) }}%; background: #7c3aed;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-label">Completed Goals</div>
+                    <div class="kpi-value text-primary">{{ completed_count }}</div>
+                </div>
+                <span class="kpi-icon kpi-icon-amber"><i class="bi bi-trophy"></i></span>
+            </div>
+            <div class="kpi-meta">
+                Milestones fully funded
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Create Goal Form Card -->
+<div class="pet-card mb-4">
+    <div class="pet-card-header border-bottom pb-3">
+        <div>
+            <h2 class="pet-card-title">Create New Savings Goal</h2>
+            <p class="pet-card-subtitle">Pick a target date, icon, and accent color to personalize your progress tracker.</p>
+        </div>
+        <span class="kpi-icon kpi-icon-teal"><i class="bi bi-plus-circle"></i></span>
+    </div>
+    <div class="pet-card-body">
+        <form method="POST" action="{{ url_for('goals.add') }}" novalidate>
+            {% if form is defined and form %}
+                {{ form.hidden_tag() }}
+                <div class="row g-3 align-items-end">
+                    <div class="col-12 col-md-4 col-lg-3">
+                        {{ form.title.label(class="form-label") }}
+                        {{ form.title(class="form-control" + (" is-invalid" if form.title.errors else ""), placeholder="e.g., Emergency Fund, Japan Trip") }}
+                        {% for error in form.title.errors %}
+                            <div class="invalid-feedback">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    <div class="col-12 col-sm-6 col-md-4 col-lg-2">
+                        {{ form.target_amount.label(class="form-label") }}
+                        <div class="input-group has-validation">
+                            <span class="input-group-text bg-light fw-bold">{{ currency_symbol }}</span>
+                            {{ form.target_amount(class="form-control" + (" is-invalid" if form.target_amount.errors else ""), placeholder="0.00", step="0.01", min="1") }}
+                            {% for error in form.target_amount.errors %}
+                                <div class="invalid-feedback">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <div class="col-12 col-sm-6 col-md-4 col-lg-2">
+                        {{ form.current_amount.label(class="form-label") }}
+                        <div class="input-group has-validation">
+                            <span class="input-group-text bg-light fw-bold">{{ currency_symbol }}</span>
+                            {{ form.current_amount(class="form-control" + (" is-invalid" if form.current_amount.errors else ""), placeholder="0.00", step="0.01", min="0") }}
+                            {% for error in form.current_amount.errors %}
+                                <div class="invalid-feedback">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <div class="col-12 col-sm-6 col-md-4 col-lg-2">
+                        {{ form.target_date.label(class="form-label") }}
+                        {{ form.target_date(class="form-control" + (" is-invalid" if form.target_date.errors else "")) }}
+                        {% for error in form.target_date.errors %}
+                            <div class="invalid-feedback">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    <div class="col-6 col-sm-3 col-md-4 col-lg-1">
+                        {{ form.icon.label(class="form-label") }}
+                        {{ form.icon(class="form-select" + (" is-invalid" if form.icon.errors else "")) }}
+                    </div>
+                    <div class="col-6 col-sm-3 col-md-4 col-lg-2">
+                        {{ form.color.label(class="form-label") }}
+                        {{ form.color(class="form-select" + (" is-invalid" if form.color.errors else "")) }}
+                    </div>
+                    <div class="col-12 d-flex justify-content-end pt-1">
+                        <button type="submit" class="btn btn-primary px-4 d-inline-flex align-items-center gap-2">
+                            <i class="bi bi-check2-circle"></i> Create Goal
+                        </button>
+                    </div>
+                </div>
+            {% else %}
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <p class="small text-muted mb-0">Goal creation form is unavailable right now.</p>
+            {% endif %}
+        </form>
+    </div>
+</div>
+
+<!-- Goals Grid -->
+{% if goal_list %}
+<div class="row g-3 g-lg-4">
+    {% for g in goal_list %}
+        {% set accent = g.color|default('#2563eb') %}
+        {% set icon_cls = g.icon|default('bi-piggy-bank') %}
+        {% set current_amt = (g.current_amount|default(0))|float %}
+        {% set target_amt = (g.target_amount|default(0))|float %}
+        {% set pct = (g.percent_complete if g.percent_complete is defined and g.percent_complete is not none else (g.progress if g.progress is defined and g.progress is not none else ((current_amt / target_amt * 100) if target_amt else 0)))|float %}
+        {% set clamped_pct = 100 if pct > 100 else (0 if pct < 0 else pct) %}
+        {% set remaining = g.remaining if g.remaining is defined and g.remaining is not none else ([target_amt - current_amt, 0]|max) %}
+        {% set months_left = g.months_left if g.months_left is defined and g.months_left is not none else None %}
+        {% set req_monthly = g.required_monthly if g.required_monthly is defined and g.required_monthly is not none else 0 %}
+        {% set milestone = g.milestone if g.milestone is defined and g.milestone else ('Completed' if pct >= 100 else ('75%+' if pct >= 75 else ('Halfway' if pct >= 50 else ('25%+' if pct >= 25 else 'Getting Started')))) %}
+        <div class="col-12 col-md-6 col-xl-4">
+            <div class="goal-card pet-card pet-card-hover h-100 d-flex flex-column p-3 p-lg-4" style="border-top: 4px solid {{ accent }};">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                    <div class="d-flex align-items-center gap-3 min-w-0">
+                        <div class="rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                             style="width: 48px; height: 48px; background: {{ accent }}1a; color: {{ accent }}; font-size: 1.35rem;">
+                            <i class="bi {{ icon_cls }}"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <h3 class="h6 fw-bold mb-0 text-truncate">{{ g.title|default('Savings Goal') }}</h3>
+                            <div class="small text-muted">
+                                {% if g.target_date %}
+                                    Target: {{ g.target_date.strftime('%d %b %Y') if g.target_date.strftime is defined else g.target_date }}
+                                {% else %}
+                                    Flexible target date
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    <span class="badge rounded-pill flex-shrink-0
+                        {% if pct >= 100 %}bg-success-subtle text-success border border-success-subtle
+                        {% elif pct >= 50 %}bg-primary-subtle text-primary border border-primary-subtle
+                        {% else %}bg-light text-muted border{% endif %}">
+                        {% if pct >= 100 %}<i class="bi bi-trophy-fill me-1"></i>{% endif %}{{ milestone }}
+                    </span>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-baseline mb-2">
+                    <div>
+                        <span class="fs-5 fw-bold amount-cell">{{ current_amt|currency }}</span>
+                        <span class="small text-muted">of {{ target_amt|currency }}</span>
+                    </div>
+                    <span class="small fw-bold" style="color: {{ accent }};">{{ pct|round(1) }}%</span>
+                </div>
+
+                <div class="progress mb-3" style="height: 10px; border-radius: 999px; background: #e2e8f0;">
+                    <div class="progress-bar rounded-pill" role="progressbar"
+                         style="width: {{ clamped_pct|round(1) }}%; background: {{ accent }}; transition: width 0.35s ease;"
+                         aria-valuenow="{{ clamped_pct|round(1) }}" aria-valuemin="0" aria-valuemax="100"></div>
+                </div>
+
+                <div class="row g-2 small mb-3">
+                    <div class="col-4">
+                        <div class="p-2 rounded-3 bg-light border h-100">
+                            <div class="text-muted" style="font-size: 0.7rem;">Remaining</div>
+                            <div class="fw-bold amount-cell" style="font-size: 0.82rem;">{{ remaining|currency }}</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="p-2 rounded-3 bg-light border h-100">
+                            <div class="text-muted" style="font-size: 0.7rem;">Months Left</div>
+                            <div class="fw-bold" style="font-size: 0.82rem;">
+                                {% if months_left is not none %}
+                                    {{ months_left }}
+                                {% else %}
+                                    &mdash;
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="p-2 rounded-3 bg-light border h-100">
+                            <div class="text-muted" style="font-size: 0.7rem;">Req. / Mo</div>
+                            <div class="fw-bold amount-cell" style="font-size: 0.82rem;">{{ req_monthly|currency }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Inline Contribute Form & Delete -->
+                <div class="mt-auto pt-3 border-top d-flex align-items-center gap-2">
+                    <form method="POST" action="{{ url_for('goals.contribute', goal_id=g.id) }}" class="d-flex flex-grow-1 gap-2">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text bg-light fw-semibold">{{ currency_symbol }}</span>
+                            <input type="number" name="amount" step="0.01" min="0.01" required class="form-control" placeholder="Amount" aria-label="Contribution amount for {{ g.title }}">
+                        </div>
+                        <button type="submit" class="btn btn-sm btn-primary text-nowrap">
+                            <i class="bi bi-plus-lg"></i> Contribute
+                        </button>
+                    </form>
+                    <form method="POST" action="{{ url_for('goals.delete', goal_id=g.id) }}" class="d-inline" onsubmit="return confirm('Delete goal {{ g.title }}?');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete goal">
+                            <i class="bi bi-trash3"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="pet-card">
+    <div class="pet-card-body">
+        <div class="empty-state">
+            <div class="empty-state-icon"><i class="bi bi-piggy-bank"></i></div>
+            <h3 class="h6 fw-bold text-dark">No savings goals created yet</h3>
+            <p class="small mb-0">Start with an emergency fund, vacation, or gear purchase above and watch your progress grow.</p>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

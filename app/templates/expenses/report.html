@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+{% block title %}Monthly Statement{% endblock %}
+{% block page_heading %}Monthly Financial Statement{% endblock %}
+{% block page_subheading %}Printable summary of income, expenses, category totals, and ledger entries{% endblock %}
+
+{% block extra_css %}
+<style>
+    @media print {
+        .app-sidebar,
+        .app-topbar,
+        .app-footer,
+        .sidebar-backdrop,
+        .alert {
+            display: none !important;
+        }
+        .app-main {
+            margin-left: 0 !important;
+        }
+        .app-content {
+            padding: 0 !important;
+        }
+        body {
+            background: #ffffff !important;
+        }
+        .pet-card,
+        .kpi-card {
+            box-shadow: none !important;
+            border: 1px solid #cbd5e1 !important;
+            break-inside: avoid;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+{% set r = report if report is defined and report else {} %}
+{% set s = (r.get('summary', {}) if r is mapping else (r.summary if r.summary is defined else {})) or (summary if summary is defined and summary else {}) %}
+{% set total_income = s.get('total_income', r.get('total_income', 0) if r is mapping else 0) if s is mapping else (s.total_income if s.total_income is defined else 0) %}
+{% set total_expenses = s.get('total_expenses', r.get('total_expenses', 0) if r is mapping else 0) if s is mapping else (s.total_expenses if s.total_expenses is defined else 0) %}
+{% set net_savings = s.get('net_savings', r.get('net_savings', total_income - total_expenses) if r is mapping else (total_income - total_expenses)) if s is mapping else (s.net_savings if s.net_savings is defined else (total_income - total_expenses)) %}
+{% set savings_rate = s.get('savings_rate', ((net_savings / total_income * 100) if total_income else 0)) if s is mapping else (s.savings_rate if s.savings_rate is defined else 0) %}
+{% set cat_rows = (r.get('category_breakdown', r.get('categories', [])) if r is mapping else (r.category_breakdown if r.category_breakdown is defined else [])) or (category_breakdown if category_breakdown is defined and category_breakdown else []) %}
+{% set tx_rows = (r.get('transactions', []) if r is mapping else (r.transactions if r.transactions is defined else [])) or (transactions if transactions is defined and transactions else []) %}
+{% set sel_month = r.get('month', selected_month if selected_month is defined else 1) if r is mapping else (selected_month if selected_month is defined else 1) %}
+{% set sel_year = r.get('year', selected_year if selected_year is defined else '') if r is mapping else (selected_year if selected_year is defined else '') %}
+{% set period_label = r.get('period_label', r.get('month_label', (sel_month ~ '/' ~ sel_year))) if r is mapping else (period_label if period_label is defined else '') %}
+{% set month_options = months if months is defined and months else [
+    (1, 'January'), (2, 'February'), (3, 'March'), (4, 'April'),
+    (5, 'May'), (6, 'June'), (7, 'July'), (8, 'August'),
+    (9, 'September'), (10, 'October'), (11, 'November'), (12, 'December')
+] %}
+{% set year_options = available_years if available_years is defined and available_years else ([sel_year] if sel_year else []) %}
+
+<!-- Month/Year Selector & Print Action (hidden on print) -->
+<div class="pet-card mb-4 d-print-none">
+    <div class="pet-card-body py-3">
+        <form method="GET" action="{{ url_for('transfer.report') }}" class="row g-3 align-items-end">
+            <div class="col-6 col-md-3">
+                <label class="form-label" for="reportMonth">Month</label>
+                <select id="reportMonth" name="month" class="form-select">
+                    {% for num, label in month_options %}
+                        <option value="{{ num }}" {% if num|int == sel_month|int %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label" for="reportYear">Year</label>
+                <select id="reportYear" name="year" class="form-select">
+                    {% for yr in year_options %}
+                        <option value="{{ yr }}" {% if yr|string == sel_year|string %}selected{% endif %}>{{ yr }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-md-6 d-flex flex-wrap justify-content-md-end gap-2">
+                <button type="submit" class="btn btn-light border btn-sm px-3">
+                    <i class="bi bi-funnel me-1"></i> Load Statement
+                </button>
+                <button type="button" class="btn btn-primary btn-sm px-3" onclick="window.print()">
+                    <i class="bi bi-printer me-1"></i> Print / Save PDF
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Statement Header -->
+<div class="pet-card mb-4">
+    <div class="pet-card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div class="d-flex align-items-center gap-3">
+            <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="Logo" width="42" height="42">
+            <div>
+                <h2 class="h5 fw-bold mb-0">{{ app_name }} &mdash; Monthly Statement</h2>
+                <div class="small text-muted">
+                    Statement Period: <strong>{{ period_label }}</strong>
+                    {% if current_user %}
+                        &middot; Account: {{ current_user.first_name }} {{ current_user.last_name }} (@{{ current_user.username }})
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        <div class="text-md-end small text-muted">
+            <div>{{ tx_rows|length }} expense transaction{{ '' if tx_rows|length == 1 else 's' }}</div>
+            <div>Currency: {{ currency_symbol }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- Summary Metrics -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card">
+            <div class="kpi-label">Total Income</div>
+            <div class="kpi-value text-success">{{ total_income|currency }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card">
+            <div class="kpi-label">Total Expenses</div>
+            <div class="kpi-value text-danger">{{ total_expenses|currency }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card">
+            <div class="kpi-label">Net Savings</div>
+            <div class="kpi-value {% if net_savings < 0 %}text-danger{% else %}text-primary{% endif %}">
+                {% if net_savings > 0 %}+{% endif %}{{ net_savings|currency }}
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card">
+            <div class="kpi-label">Savings Rate</div>
+            <div class="kpi-value">{{ savings_rate|round(1) }}%</div>
+        </div>
+    </div>
+</div>
+
+<!-- Category Breakdown Table -->
+<div class="pet-card mb-4">
+    <div class="pet-card-header border-bottom pb-3">
+        <div>
+            <h3 class="pet-card-title">Category Breakdown</h3>
+            <p class="pet-card-subtitle">Spending totals grouped by category for {{ period_label }}</p>
+        </div>
+    </div>
+    {% if cat_rows %}
+    <div class="table-responsive">
+        <table class="table pet-table mb-0">
+            <thead>
+                <tr>
+                    <th>Category</th>
+                    <th class="text-end">Transactions</th>
+                    <th class="text-end">Share</th>
+                    <th class="text-end">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in cat_rows %}
+                {% set cat_name = row.category if row.category is defined else (row.get('category', 'Miscellaneous') if row is mapping else 'Miscellaneous') %}
+                {% set cat_total = (row.total if row.total is defined else (row.get('total', row.get('amount', 0)) if row is mapping else 0))|float %}
+                {% set cat_count = row.count if row.count is defined else (row.get('count', row.get('tx_count', '—')) if row is mapping else '—') %}
+                {% set cat_share = (row.percent if row.percent is defined else (row.get('percent', row.get('share', (cat_total / total_expenses * 100) if total_expenses else 0)) if row is mapping else 0))|float %}
+                <tr>
+                    <td>
+                        <span class="category-badge">
+                            <span class="category-dot" style="background: {{ category_colors.get(cat_name, '#64748b') }};"></span>
+                            <i class="bi {{ category_icons.get(cat_name, 'bi-tag') }}"></i>
+                            {{ cat_name }}
+                        </span>
+                    </td>
+                    <td class="text-end text-muted">{{ cat_count }}</td>
+                    <td class="text-end text-muted">{{ cat_share|round(1) }}%</td>
+                    <td class="text-end amount-cell">{{ cat_total|currency }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr class="bg-light fw-bold">
+                    <td colspan="3">Total Expenses</td>
+                    <td class="text-end amount-cell">{{ total_expenses|currency }}</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+    {% else %}
+    <div class="pet-card-body">
+        <div class="empty-state py-4">
+            <div class="empty-state-icon"><i class="bi bi-pie-chart"></i></div>
+            <p class="small mb-0">No category expenses recorded for {{ period_label }}.</p>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Full Transaction Ledger Table -->
+<div class="pet-card">
+    <div class="pet-card-header border-bottom pb-3">
+        <div>
+            <h3 class="pet-card-title">Full Transaction Ledger</h3>
+            <p class="pet-card-subtitle">Complete itemized list of expenses in {{ period_label }}</p>
+        </div>
+    </div>
+    {% if tx_rows %}
+    <div class="table-responsive">
+        <table class="table pet-table mb-0">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Description</th>
+                    <th>Category</th>
+                    <th class="text-end">Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for tx in tx_rows %}
+                <tr>
+                    <td class="text-muted text-nowrap">
+                        {% if tx.transaction_date %}
+                            {{ tx.transaction_date.strftime('%d %b %Y') if tx.transaction_date.strftime is defined else tx.transaction_date }}
+                        {% else %}
+                            &mdash;
+                        {% endif %}
+                    </td>
+                    <td class="fw-medium">{{ tx.description|default('—') }}</td>
+                    <td>
+                        <span class="category-badge">
+                            <span class="category-dot" style="background: {{ category_colors.get(tx.category, '#64748b') }};"></span>
+                            {{ tx.category|default('Miscellaneous') }}
+                        </span>
+                    </td>
+                    <td class="text-end amount-cell">{{ (tx.amount|default(0))|currency }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="pet-card-body">
+        <div class="empty-state py-4">
+            <div class="empty-state-icon"><i class="bi bi-journal-text"></i></div>
+            <p class="small mb-0">No transactions recorded for this statement period.</p>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -89,5 +89,42 @@
             </div>
         </div>
     </div>
+
+    <!-- Security & Activity Audit Timeline -->
+    <div class="col-12">
+        <div class="pet-card">
+            <div class="pet-card-header border-bottom pb-3">
+                <div>
+                    <h2 class="pet-card-title">Security &amp; Activity Audit Timeline</h2>
+                    <p class="pet-card-subtitle">Recent account actions, budget updates, exports, and recurring executions</p>
+                </div>
+                <span class="kpi-icon kpi-icon-cyan"><i class="bi bi-shield-check"></i></span>
+            </div>
+            <div class="pet-card-body">
+                {% if audit_events %}
+                <ul class="timeline-list">
+                    {% for ev in audit_events %}
+                    <li class="timeline-item {% if 'deleted' in ev.action or 'password' in ev.action %}is-warning{% elif 'processed' in ev.action or 'contributed' in ev.action %}is-success{% endif %}">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <div>
+                                <span class="badge bg-primary-subtle text-primary me-2">{{ ev.action }}</span>
+                                <span class="small fw-medium">{{ ev.details }}</span>
+                            </div>
+                            <span class="timeline-time">
+                                {{ ev.created_at.strftime('%d %b %Y, %H:%M') if ev.created_at and ev.created_at is not string else ev.created_at }}
+                            </span>
+                        </div>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <div class="empty-state py-4">
+                    <div class="empty-state-icon"><i class="bi bi-clock-history"></i></div>
+                    <p class="small mb-0">No audit events recorded yet. Actions you perform will appear here.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
 </div>
 {% endblock %}

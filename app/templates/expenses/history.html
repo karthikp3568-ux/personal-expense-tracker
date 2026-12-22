@@ -4,6 +4,26 @@
 {% block page_subheading %}Search, filter, sort, and manage all your transactions{% endblock %}
 
 {% block content %}
+<!-- Data Export / Import / Report Toolbar -->
+<div class="d-flex flex-wrap justify-content-end gap-2 mb-3">
+    <a href="{{ url_for('transfer.export_csv', q=result.filters.search or None, month=result.filters.month, year=result.filters.year, category=result.filters.category or None) }}"
+       class="btn btn-sm btn-light border d-inline-flex align-items-center gap-1">
+        <i class="bi bi-filetype-csv text-success"></i> Export CSV
+    </a>
+    <a href="{{ url_for('transfer.export_json', q=result.filters.search or None, month=result.filters.month, year=result.filters.year, category=result.filters.category or None) }}"
+       class="btn btn-sm btn-light border d-inline-flex align-items-center gap-1">
+        <i class="bi bi-filetype-json text-primary"></i> JSON Backup
+    </a>
+    <a href="{{ url_for('transfer.import_csv') }}"
+       class="btn btn-sm btn-light border d-inline-flex align-items-center gap-1">
+        <i class="bi bi-upload text-info"></i> Import CSV
+    </a>
+    <a href="{{ url_for('transfer.report', month=result.filters.month, year=result.filters.year) }}"
+       class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1">
+        <i class="bi bi-printer"></i> Monthly Report
+    </a>
+</div>
+
 <!-- Filter Controls -->
 <div class="pet-card mb-4">
     <div class="pet-card-body">

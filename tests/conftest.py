@@ -43,6 +43,61 @@ CREATE TABLE IF NOT EXISTS transactions (
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
+CREATE TABLE IF NOT EXISTS budgets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    category TEXT NOT NULL,
+    monthly_limit NUMERIC(12, 2) NOT NULL CHECK (monthly_limit > 0),
+    alert_threshold INTEGER NOT NULL DEFAULT 80 CHECK (alert_threshold BETWEEN 10 AND 100),
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(user_id, category),
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS income (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    amount NUMERIC(12, 2) NOT NULL CHECK (amount > 0),
+    source TEXT NOT NULL CHECK (source IN ('Salary', 'Freelance', 'Investment', 'Gift', 'Refund', 'Other')),
+    description TEXT NOT NULL,
+    income_date DATE NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS recurring_expenses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    amount NUMERIC(12, 2) NOT NULL CHECK (amount > 0),
+    category TEXT NOT NULL,
+    description TEXT NOT NULL,
+    frequency TEXT NOT NULL CHECK (frequency IN ('daily', 'weekly', 'monthly', 'yearly')),
+    next_due_date DATE NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS goals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    target_amount NUMERIC(12, 2) NOT NULL CHECK (target_amount > 0),
+    current_amount NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (current_amount >= 0),
+    target_date DATE NOT NULL,
+    icon TEXT NOT NULL DEFAULT 'bi-piggy-bank',
+    color TEXT NOT NULL DEFAULT '#2563eb',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS audit_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    action TEXT NOT NULL,
+    details TEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
 """
 
 
@@ -65,11 +120,17 @@ def _normalize_row(row_dict):
     """Convert SQLite date/timestamp strings into Python date/datetime objects."""
     if row_dict is None:
         return None
+    date_keys = {
+        "transaction_date",
+        "first_tx_date",
+        "last_tx_date",
+        "income_date",
+        "next_due_date",
+        "target_date",
+    }
     normalized = {}
     for key, val in row_dict.items():
-        if key in {"transaction_date", "first_tx_date", "last_tx_date"} and isinstance(
-            val, str
-        ):
+        if key in date_keys and isinstance(val, str):
             normalized[key] = date.fromisoformat(val[:10])
         elif key in {"created_at", "updated_at"} and isinstance(val, str):
             try:
@@ -177,8 +238,16 @@ def app(tmp_path, monkeypatch):
         conn = db_module.get_db()
         with conn.cursor() as cursor:
             cursor.execute("SET FOREIGN_KEY_CHECKS = 0")
-            cursor.execute("TRUNCATE TABLE transactions")
-            cursor.execute("TRUNCATE TABLE users")
+            for tbl in (
+                "audit_logs",
+                "goals",
+                "recurring_expenses",
+                "income",
+                "budgets",
+                "transactions",
+                "users",
+            ):
+                cursor.execute(f"TRUNCATE TABLE {tbl}")
             cursor.execute("SET FOREIGN_KEY_CHECKS = 1")
         conn.commit()
 
@@ -188,8 +257,16 @@ def app(tmp_path, monkeypatch):
         conn = db_module.get_db()
         with conn.cursor() as cursor:
             cursor.execute("SET FOREIGN_KEY_CHECKS = 0")
-            cursor.execute("TRUNCATE TABLE transactions")
-            cursor.execute("TRUNCATE TABLE users")
+            for tbl in (
+                "audit_logs",
+                "goals",
+                "recurring_expenses",
+                "income",
+                "budgets",
+                "transactions",
+                "users",
+            ):
+                cursor.execute(f"TRUNCATE TABLE {tbl}")
             cursor.execute("SET FOREIGN_KEY_CHECKS = 1")
         conn.commit()
 
