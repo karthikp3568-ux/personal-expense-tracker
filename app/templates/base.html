@@ -45,6 +45,10 @@
                 <i class="bi bi-plus-circle"></i>
                 <span>Add Expense</span>
             </a>
+            <a href="{{ url_for('receipts.scan') }}" data-command-id="receipts" class="sidebar-link {% if request.endpoint and request.endpoint.startswith('receipts.') %}active{% endif %}">
+                <i class="bi bi-camera"></i>
+                <span>Scan Receipt</span>
+            </a>
             <a href="{{ url_for('expenses.history') }}" data-command-id="history" class="sidebar-link {% if request.endpoint in ['expenses.history', 'expenses.edit', 'transfer.import_csv', 'transfer.report'] %}active{% endif %}">
                 <i class="bi bi-clock-history"></i>
                 <span>Expense History</span>
@@ -63,9 +67,17 @@
                 <i class="bi bi-arrow-repeat"></i>
                 <span>Recurring Bills</span>
             </a>
+            <a href="{{ url_for('subscriptions.index') }}" data-command-id="subscriptions" class="sidebar-link {% if request.endpoint and request.endpoint.startswith('subscriptions.') %}active{% endif %}">
+                <i class="bi bi-credit-card-2-front"></i>
+                <span>Subscriptions</span>
+            </a>
             <a href="{{ url_for('goals.index') }}" data-command-id="goals" class="sidebar-link {% if request.endpoint and request.endpoint.startswith('goals.') %}active{% endif %}">
                 <i class="bi bi-piggy-bank"></i>
                 <span>Savings Goals</span>
+            </a>
+            <a href="{{ url_for('shared.index') }}" data-command-id="shared" class="sidebar-link {% if request.endpoint and request.endpoint.startswith('shared.') %}active{% endif %}">
+                <i class="bi bi-people"></i>
+                <span>Shared Expenses</span>
             </a>
 
             <div class="sidebar-section-label">Intelligence</div>
@@ -73,9 +85,26 @@
                 <i class="bi bi-stars"></i>
                 <span>AI Insights</span>
             </a>
+            <a href="{{ url_for('assistant.index') }}" data-command-id="assistant" class="sidebar-link {% if request.endpoint and request.endpoint.startswith('assistant.') %}active{% endif %}">
+                <i class="bi bi-chat-dots"></i>
+                <span>Finance Assistant</span>
+            </a>
             <a href="{{ url_for('analytics.index') }}" data-command-id="analytics" class="sidebar-link {% if request.endpoint == 'analytics.index' %}active{% endif %}">
                 <i class="bi bi-bar-chart-line"></i>
                 <span>Analytics</span>
+            </a>
+
+            <div class="sidebar-section-label">System</div>
+            <a href="{{ url_for('notifications.index') }}" data-command-id="notifications" class="sidebar-link {% if request.endpoint and request.endpoint.startswith('notifications.') %}active{% endif %}">
+                <i class="bi bi-bell"></i>
+                <span>Notifications</span>
+                {% if unread_notifications_count %}
+                    <span class="badge bg-danger rounded-pill ms-auto">{{ unread_notifications_count }}</span>
+                {% endif %}
+            </a>
+            <a href="{{ url_for('settings.index') }}" data-command-id="settings" class="sidebar-link {% if request.endpoint and request.endpoint.startswith('settings.') %}active{% endif %}">
+                <i class="bi bi-gear"></i>
+                <span>Settings</span>
             </a>
             <a href="{{ url_for('main.profile') }}" data-command-id="profile" class="sidebar-link {% if request.endpoint in ['main.profile', 'main.change_password'] %}active{% endif %}">
                 <i class="bi bi-person-circle"></i>
@@ -121,6 +150,14 @@
                     <span class="small">Quick Jump</span>
                     <span class="kbd-hint">Ctrl K</span>
                 </button>
+                <a href="{{ url_for('notifications.index') }}" class="theme-toggle-btn position-relative text-decoration-none" title="Notifications" aria-label="Notifications">
+                    <i class="bi bi-bell-fill"></i>
+                    {% if unread_notifications_count %}
+                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size: 0.62rem;">
+                            {{ unread_notifications_count if unread_notifications_count < 100 else '99+' }}
+                        </span>
+                    {% endif %}
+                </a>
                 <button id="themeToggleBtn" type="button" class="theme-toggle-btn" aria-label="Toggle dark mode" title="Toggle Dark/Light Theme">
                     <i class="bi bi-moon-stars-fill"></i>
                 </button>

@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block page_heading %}Advanced Settings{% endblock %}
+{% block page_subheading %}Manage your profile, currency, theme, smart alerts, data archive, and account{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- Profile Settings -->
+    <div class="col-12 col-lg-6">
+        <div class="pet-card h-100">
+            <div class="pet-card-header border-bottom pb-3">
+                <div>
+                    <h2 class="pet-card-title">Profile Details</h2>
+                    <p class="pet-card-subtitle">Update your display name and registered email address</p>
+                </div>
+                <span class="kpi-icon kpi-icon-blue"><i class="bi bi-person-gear"></i></span>
+            </div>
+            <div class="pet-card-body">
+                <form method="POST" action="{{ url_for('settings.update_profile') }}" novalidate>
+                    {{ profile_form.hidden_tag() }}
+                    <div class="row g-3">
+                        <div class="col-12 col-sm-6">
+                            {{ profile_form.first_name.label(class="form-label") }}
+                            {{ profile_form.first_name(class="form-control" + (" is-invalid" if profile_form.first_name.errors else "")) }}
+                            {% for error in profile_form.first_name.errors %}
+                                <div class="invalid-feedback">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            {{ profile_form.last_name.label(class="form-label") }}
+                            {{ profile_form.last_name(class="form-control" + (" is-invalid" if profile_form.last_name.errors else "")) }}
+                            {% for error in profile_form.last_name.errors %}
+                                <div class="invalid-feedback">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                        <div class="col-12">
+                            {{ profile_form.email.label(class="form-label") }}
+                            {{ profile_form.email(class="form-control" + (" is-invalid" if profile_form.email.errors else "")) }}
+                            {% for error in profile_form.email.errors %}
+                                <div class="invalid-feedback">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                        <div class="col-12">
+                            <div class="small text-muted mb-2">
+                                Username: <strong>@{{ user.username if user else '' }}</strong>
+                            </div>
+                            <button type="submit" class="btn btn-primary px-4">
+                                <i class="bi bi-check2-circle me-1"></i> Save Profile
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Preferences & Notification Toggles -->
+    <div class="col-12 col-lg-6" id="preferences">
+        <div class="pet-card h-100">
+            <div class="pet-card-header border-bottom pb-3">
+                <div>
+                    <h2 class="pet-card-title">Preferences &amp; Alerts</h2>
+                    <p class="pet-card-subtitle">Customize currency, interface theme, and smart notification triggers</p>
+                </div>
+                <span class="kpi-icon kpi-icon-teal"><i class="bi bi-sliders"></i></span>
+            </div>
+            <div class="pet-card-body">
+                <form method="POST" action="{{ url_for('settings.update_preferences') }}" novalidate>
+                    {{ prefs_form.hidden_tag() }}
+                    <div class="row g-3 mb-3">
+                        <div class="col-12 col-sm-6">
+                            {{ prefs_form.currency_symbol.label(class="form-label") }}
+                            {{ prefs_form.currency_symbol(class="form-select" + (" is-invalid" if prefs_form.currency_symbol.errors else "")) }}
+                            {% for error in prefs_form.currency_symbol.errors %}
+                                <div class="invalid-feedback">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            {{ prefs_form.theme.label(class="form-label") }}
+                            {{ prefs_form.theme(class="form-select" + (" is-invalid" if prefs_form.theme.errors else "")) }}
+                            {% for error in prefs_form.theme.errors %}
+                                <div class="invalid-feedback">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="border rounded-3 p-3 mb-3">
+                        <div class="small fw-bold text-uppercase text-muted mb-2">Smart Notification Toggles</div>
+                        <div class="form-check form-switch mb-2">
+                            {{ prefs_form.notify_budget(class="form-check-input", id="notify_budget") }}
+                            <label class="form-check-label small" for="notify_budget">{{ prefs_form.notify_budget.label.text }}</label>
+                        </div>
+                        <div class="form-check form-switch mb-2">
+                            {{ prefs_form.notify_recurring(class="form-check-input", id="notify_recurring") }}
+                            <label class="form-check-label small" for="notify_recurring">{{ prefs_form.notify_recurring.label.text }}</label>
+                        </div>
+                        <div class="form-check form-switch mb-2">
+                            {{ prefs_form.notify_subscriptions(class="form-check-input", id="notify_subscriptions") }}
+                            <label class="form-check-label small" for="notify_subscriptions">{{ prefs_form.notify_subscriptions.label.text }}</label>
+                        </div>
+                        <div class="form-check form-switch mb-2">
+                            {{ prefs_form.notify_goals(class="form-check-input", id="notify_goals") }}
+                            <label class="form-check-label small" for="notify_goals">{{ prefs_form.notify_goals.label.text }}</label>
+                        </div>
+                        <div class="form-check form-switch">
+                            {{ prefs_form.notify_summary(class="form-check-input", id="notify_summary") }}
+                            <label class="form-check-label small" for="notify_summary">{{ prefs_form.notify_summary.label.text }}</label>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary px-4">
+                        <i class="bi bi-save me-1"></i> Save Preferences
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Data Portability / Export Archive -->
+    <div class="col-12 col-lg-5">
+        <div class="pet-card h-100">
+            <div class="pet-card-header border-bottom pb-3">
+                <div>
+                    <h2 class="pet-card-title">Export Personal Archive</h2>
+                    <p class="pet-card-subtitle">Download a complete JSON backup of your account data</p>
+                </div>
+                <span class="kpi-icon kpi-icon-purple"><i class="bi bi-download"></i></span>
+            </div>
+            <div class="pet-card-body d-flex flex-column justify-content-between">
+                <p class="small text-muted mb-4">
+                    Your archive includes your profile, preferences, expenses, income entries, monthly budgets,
+                    savings goals, recurring bills, and tracked subscriptions in a portable JSON file.
+                </p>
+                <a href="{{ url_for('settings.export_data') }}" class="btn btn-outline-primary w-100 d-inline-flex align-items-center justify-content-center gap-2">
+                    <i class="bi bi-filetype-json"></i> Download Full JSON Archive
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Danger Zone: Delete Account -->
+    <div class="col-12 col-lg-7">
+        <div class="pet-card border border-danger-subtle h-100">
+            <div class="pet-card-header border-bottom pb-3">
+                <div>
+                    <h2 class="pet-card-title text-danger">Danger Zone &mdash; Delete Account</h2>
+                    <p class="pet-card-subtitle">Permanently erase your account and all associated financial records</p>
+                </div>
+                <span class="kpi-icon bg-danger-subtle text-danger"><i class="bi bi-exclamation-triangle"></i></span>
+            </div>
+            <div class="pet-card-body">
+                <p class="small text-muted mb-3">
+                    This action is irreversible. All expenses, income, budgets, recurring bills, subscriptions,
+                    goals, notifications, and settings will be deleted immediately.
+                </p>
+                <form method="POST" action="{{ url_for('settings.delete_account') }}" novalidate>
+                    {{ delete_form.hidden_tag() }}
+                    <div class="row g-3 align-items-end">
+                        <div class="col-12 col-sm-5">
+                            {{ delete_form.confirm_text.label(class="form-label small fw-semibold") }}
+                            {{ delete_form.confirm_text(class="form-control" + (" is-invalid" if delete_form.confirm_text.errors else ""), placeholder="DELETE") }}
+                            {% for error in delete_form.confirm_text.errors %}
+                                <div class="invalid-feedback">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                        <div class="col-12 col-sm-7">
+                            {{ delete_form.password.label(class="form-label small fw-semibold") }}
+                            {{ delete_form.password(class="form-control" + (" is-invalid" if delete_form.password.errors else ""), placeholder="Enter current password") }}
+                            {% for error in delete_form.password.errors %}
+                                <div class="invalid-feedback">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-danger px-4">
+                                <i class="bi bi-trash3 me-1"></i> Permanently Delete Account
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    (function () {
+        const savedTheme = {{ (settings.theme if settings is defined and settings else 'light')|tojson }};
+        if (window.PETTheme && typeof window.PETTheme.set === "function") {
+            const current = window.PETTheme.get();
+            if (current !== savedTheme && savedTheme) {
+                window.PETTheme.set(savedTheme);
+            }
+        }
+    })();
+</script>
+{% endblock %}

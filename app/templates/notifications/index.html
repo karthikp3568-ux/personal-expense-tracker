@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block page_heading %}Notification Center{% endblock %}
+{% block page_subheading %}Smart alerts for budgets, upcoming bills, renewals, goal milestones, and summaries{% endblock %}
+
+{% block content %}
+{% set notif_list = notifications if notifications is defined and notifications else [] %}
+{% set unread = unread_count if unread_count is defined else 0 %}
+{% set active_filter = filter_mode if filter_mode is defined else 'all' %}
+
+<!-- Action & Filter Bar -->
+<div class="pet-card mb-4">
+    <div class="pet-card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div class="d-flex align-items-center gap-2">
+            <a href="{{ url_for('notifications.index', filter='all') }}"
+               class="btn btn-sm {% if active_filter != 'unread' %}btn-primary{% else %}btn-light border{% endif %}">
+                All Alerts
+            </a>
+            <a href="{{ url_for('notifications.index', filter='unread') }}"
+               class="btn btn-sm {% if active_filter == 'unread' %}btn-primary{% else %}btn-light border{% endif %}">
+                Unread
+                {% if unread > 0 %}
+                    <span class="badge rounded-pill bg-danger ms-1">{{ unread }}</span>
+                {% endif %}
+            </a>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <form method="POST" action="{{ url_for('notifications.refresh') }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1">
+                    <i class="bi bi-arrow-clockwise"></i> Refresh Alerts
+                </button>
+            </form>
+            <form method="POST" action="{{ url_for('notifications.mark_all_read') }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-light border d-inline-flex align-items-center gap-1" {% if unread == 0 %}disabled{% endif %}>
+                    <i class="bi bi-check2-all"></i> Mark All Read
+                </button>
+            </form>
+            <a href="{{ url_for('settings.index') }}#preferences" class="btn btn-sm btn-light border d-inline-flex align-items-center gap-1">
+                <i class="bi bi-sliders"></i> Alert Settings
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Notifications List -->
+<div class="pet-card">
+    <div class="pet-card-header border-bottom pb-3">
+        <div>
+            <h2 class="pet-card-title">
+                {% if active_filter == 'unread' %}Unread Notifications{% else %}Recent Notifications{% endif %}
+            </h2>
+            <p class="pet-card-subtitle">Alerts are deduplicated automatically and respect your settings preferences</p>
+        </div>
+        <span class="badge rounded-pill bg-light border text-dark px-3 py-2">
+            {{ notif_list|length }} item{{ '' if notif_list|length == 1 else 's' }}
+        </span>
+    </div>
+
+    {% if notif_list %}
+    <div class="list-group list-group-flush">
+        {% for notif in notif_list %}
+        {% set is_unread = not notif.is_read %}
+        {% set sev = notif.severity or 'info' %}
+        {% set type_icon = {
+            'budget': 'bi-wallet2',
+            'recurring': 'bi-arrow-repeat',
+            'subscription': 'bi-credit-card',
+            'goal': 'bi-piggy-bank',
+            'summary': 'bi-graph-up-arrow'
+        }.get(notif.notif_type, 'bi-bell') %}
+        {% set sev_badge = {
+            'danger': 'bg-danger-subtle text-danger border-danger-subtle',
+            'warning': 'bg-warning-subtle text-warning-emphasis border-warning-subtle',
+            'success': 'bg-success-subtle text-success border-success-subtle',
+            'info': 'bg-primary-subtle text-primary border-primary-subtle'
+        }.get(sev, 'bg-secondary-subtle text-secondary border-secondary-subtle') %}
+        <div class="list-group-item px-4 py-3 {% if is_unread %}border-start border-4 border-primary{% else %}opacity-75{% endif %}">
+            <div class="d-flex flex-wrap flex-md-nowrap justify-content-between align-items-start gap-3">
+                <div class="d-flex align-items-start gap-3 flex-grow-1">
+                    <span class="badge rounded-circle p-2 border {{ sev_badge }}">
+                        <i class="bi {{ type_icon }} fs-6"></i>
+                    </span>
+                    <div>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                            <span class="fw-bold">{{ notif.title }}</span>
+                            {% if is_unread %}
+                                <span class="badge rounded-pill bg-primary">New</span>
+                            {% endif %}
+                            <span class="badge rounded-pill border text-capitalize {{ sev_badge }}">{{ notif.notif_type }}</span>
+                        </div>
+                        <p class="mb-1 small text-muted">{{ notif.message }}</p>
+                        <div class="small text-muted">
+                            <i class="bi bi-clock me-1"></i>
+                            {{ notif.created_at.strftime('%d %b %Y, %H:%M') if notif.created_at and notif.created_at.strftime is defined else notif.created_at }}
+                        </div>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                    {% if is_unread %}
+                    <form method="POST" action="{{ url_for('notifications.mark_read', notif_id=notif.id) }}" class="d-inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-sm btn-light border" title="Mark as read">
+                            <i class="bi bi-check2"></i> Read
+                        </button>
+                    </form>
+                    {% endif %}
+                    <form method="POST" action="{{ url_for('notifications.delete', notif_id=notif.id) }}" class="d-inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete notification">
+                            <i class="bi bi-trash3"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="pet-card-body">
+        <div class="empty-state">
+            <div class="empty-state-icon"><i class="bi bi-bell-slash"></i></div>
+            <h3 class="h6 fw-bold">
+                {% if active_filter == 'unread' %}No unread notifications{% else %}You're all caught up{% endif %}
+            </h3>
+            <p class="small mb-0">
+                Smart alerts for budgets, due bills, subscription renewals, goals, and monthly summaries will appear here automatically.
+            </p>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
