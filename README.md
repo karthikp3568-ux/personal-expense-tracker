@@ -40,14 +40,14 @@ A production-style, full-stack, multi-user **Personal Expense Tracker (v3.0)** b
 ```text
 .
 ├── app/
-│   ├── __init__.py              # App factory, 19 Blueprints (72 routes), security headers, metrics
+│   ├── __init__.py              # App factory, 20 Blueprints (78 routes), security headers, metrics
 │   ├── constants.py             # Categories, income sources, subscriptions, currencies, themes
 │   ├── db.py                    # PyMySQL connection manager, DB_SSL_CA TLS, startup retry
 │   ├── decorators.py            # @login_required, @guest_only, is_safe_redirect_target
 │   ├── models/                  # Parameterized SQL repositories (15 MySQL tables)
 │   ├── services/                # Auth, expense, analytics, intelligence, assistant, OCR, export
 │   ├── forms/                   # Flask-WTF validation forms (core + fintech + v3)
-│   ├── routes/                  # 19 modular Flask Blueprints (incl. /metrics & /api/v2/overview)
+│   ├── routes/                  # 20 modular Flask Blueprints (incl. /metrics & /api/v2/overview)
 │   ├── templates/               # Responsive Jinja2 + Bootstrap 5.3 views (incl. print report)
 │   └── static/                  # Cyber-Slate CSS, futuristic.js (Ctrl+K), Chart.js scripts, SVG logo
 ├── database/

@@ -159,14 +159,8 @@ def test_csrf_protection_enforced_when_enabled(app):
         app.config["WTF_CSRF_ENABLED"] = False
 
 
-def test_devops_showcase_page_public_and_authenticated(client, register_and_login):
-    pub = client.get("/devops")
-    assert pub.status_code == 200
-    for marker in (b"Why This Project Is DevOps", b"Dockerfile", b"GitHub Actions", b"Prometheus", b"/metrics"):
-        assert marker in pub.data
-
+def test_devops_showcase_page_is_removed(client, register_and_login):
+    assert client.get("/devops").status_code == 404
+    assert b"Why DevOps" not in client.get("/").data
     register_and_login()
-    auth_resp = client.get("/devops")
-    assert auth_resp.status_code == 200
-    assert b"All DevOps Practices Used in This Website" in auth_resp.data
-    assert b"Live Repository DevOps Artifacts" in auth_resp.data
+    assert b"Why DevOps" not in client.get("/dashboard").data
