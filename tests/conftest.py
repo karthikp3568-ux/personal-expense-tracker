@@ -114,6 +114,17 @@ CREATE TABLE IF NOT EXISTS subscriptions (
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
+CREATE TABLE IF NOT EXISTS debts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    person_name TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('lent', 'borrowed', 'got_back', 'paid_back')),
+    amount NUMERIC(12, 2) NOT NULL CHECK (amount > 0),
+    note TEXT NULL,
+    entry_date DATE NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS notifications (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL,
@@ -225,6 +236,7 @@ def _normalize_row(row_dict):
         "renewal_date",
         "expense_date",
         "settled_date",
+        "entry_date",
     }
     normalized = {}
     for key, val in row_dict.items():
@@ -345,6 +357,7 @@ def app(tmp_path, monkeypatch):
                 "user_settings",
                 "notifications",
                 "subscriptions",
+                "debts",
                 "audit_logs",
                 "goals",
                 "recurring_expenses",
@@ -372,6 +385,7 @@ def app(tmp_path, monkeypatch):
                 "user_settings",
                 "notifications",
                 "subscriptions",
+                "debts",
                 "audit_logs",
                 "goals",
                 "recurring_expenses",

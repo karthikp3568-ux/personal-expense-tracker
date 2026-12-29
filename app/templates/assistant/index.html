@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Finance Assistant{% endblock %}
 {% block page_heading %}Finance Assistant{% endblock %}
-{% block page_subheading %}Ask natural-language questions powered directly by your live financial records{% endblock %}
+{% block page_subheading %}Talk or type to add entries and ask about your money{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -242,6 +242,23 @@
         color: var(--pet-text-muted);
     }
 
+    .mic-btn.listening {
+        background: #dc2626;
+        border-color: #dc2626;
+        color: #fff;
+        animation: micPulse 1.4s infinite;
+    }
+
+    @keyframes micPulse {
+        0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.5); }
+        70% { box-shadow: 0 0 0 10px rgba(220, 38, 38, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .mic-btn.listening { animation: none; }
+    }
+
     .quick-info-card {
         background: var(--pet-surface);
         border: 1px solid var(--pet-border);
@@ -285,9 +302,9 @@
                 <div class="msg-row assistant" data-welcome="true">
                     <span class="msg-mini-avatar"><i class="bi bi-stars"></i></span>
                     <div>
-                        <div class="msg-bubble">Hi {{ current_user.first_name if current_user and current_user.first_name else 'there' }}! I can answer questions directly from your live expense, income, budget, recurring bill, subscription, and savings goal records.
+                        <div class="msg-bubble">Hi {{ current_user.first_name if current_user and current_user.first_name else 'there' }}! Tell me what you spent, lent or borrowed and I will add it for you. You can also ask me about your money.
 
-Try tapping one of the quick prompts below or type your own question.</div>
+Tap the mic and say "I spent 200 on lunch" or "I lent Kiran 100".</div>
                         <div class="msg-meta">
                             <span class="intent-pill"><i class="bi bi-shield-check"></i> Private &amp; Local</span>
                             <span>Just now</span>
@@ -306,19 +323,23 @@ Try tapping one of the quick prompts below or type your own question.</div>
             <!-- Input Composer -->
             <form id="assistantForm" class="assistant-composer" autocomplete="off">
                 <input type="hidden" id="assistantCsrf" value="{{ csrf_token() }}">
+                <div id="voiceStatus" class="small text-muted mb-2" role="status" hidden></div>
                 <div class="input-group gap-2">
+                    <button type="button" id="micBtn" class="btn btn-outline-primary mic-btn px-3 rounded-3" aria-label="Speak" aria-pressed="false" title="Speak">
+                        <i class="bi bi-mic-fill"></i>
+                    </button>
                     <input
                         type="text"
                         id="questionInput"
                         class="form-control assistant-input"
-                        placeholder="Ask e.g. 'How much did I spend on Food?' or 'How much budget remains?'"
+                        placeholder="Say or type: I spent 200 on lunch"
                         maxlength="300"
-                        aria-label="Ask a financial question"
+                        aria-label="Add an entry or ask a question"
                         required
                     >
                     <button type="submit" id="sendBtn" class="btn btn-primary px-3 px-md-4 d-inline-flex align-items-center gap-2 rounded-3">
                         <i class="bi bi-send-fill"></i>
-                        <span class="d-none d-sm-inline">Ask</span>
+                        <span class="d-none d-sm-inline">Send</span>
                     </button>
                 </div>
             </form>
@@ -327,6 +348,15 @@ Try tapping one of the quick prompts below or type your own question.</div>
 
     <!-- Right Helper Panel -->
     <div class="col-12 col-xl-4">
+        <div class="quick-info-card p-3 p-md-4 mb-3">
+            <h2 class="h6 fw-bold mb-2 d-flex align-items-center gap-2">
+                <i class="bi bi-mic text-primary"></i> Add by Talking
+            </h2>
+            <ul class="small mb-2 ps-3">
+                {% for example in entry_examples %}<li>"{{ example }}"</li>{% endfor %}
+            </ul>
+            <p class="small text-muted mb-0">Wrong entry? Press <strong>Undo</strong> or say "undo". Your browser turns your voice into text, and may use its own online service to do it.</p>
+        </div>
         <div class="quick-info-card p-3 p-md-4 mb-3">
             <h2 class="h6 fw-bold mb-3 d-flex align-items-center gap-2">
                 <i class="bi bi-lightning-charge text-primary"></i> Supported Questions
@@ -372,7 +402,13 @@ document.addEventListener("DOMContentLoaded", function () {
     const askUrl = "{{ url_for('assistant.api_ask') }}";
     const welcomeNode = messagesEl.querySelector("[data-welcome='true']").cloneNode(true);
 
+    const undoUrl = "{{ url_for('assistant.api_undo') }}";
+    const micBtn = document.getElementById("micBtn");
+    const voiceStatus = document.getElementById("voiceStatus");
+    const defaultPlaceholder = input.placeholder;
+
     let isBusy = false;
+    let lastUndoBtn = null;
 
     function formatTime() {
         return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -464,9 +500,62 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
-    async function askQuestion(question) {
+    function postJson(url, body) {
+        return fetch(url, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": csrfInput ? csrfInput.value : ""
+            },
+            body: JSON.stringify(body)
+        });
+    }
+
+    function speak(text) {
+        if (!("speechSynthesis" in window)) return;
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = "en-IN";
+        window.speechSynthesis.speak(utterance);
+    }
+
+    function addUndoButton(row, created) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn btn-sm btn-outline-secondary py-0 px-2";
+        btn.textContent = "Undo";
+        btn.addEventListener("click", async function () {
+            btn.disabled = true;
+            if (lastUndoBtn === btn) lastUndoBtn = null;
+            try {
+                const response = await postJson(undoUrl, { created: created });
+                const data = await response.json().catch(function () { return {}; });
+                appendMessage("assistant", data.answer || "Sorry, I couldn't undo that.", "undo");
+                if (response.ok) btn.textContent = "Undone";
+            } catch (err) {
+                btn.disabled = false;
+                lastUndoBtn = btn;
+                appendMessage("assistant", "Network error. Nothing was undone. Please try again.", "error");
+            }
+        });
+        row.querySelector(".msg-meta").appendChild(btn);
+        lastUndoBtn = btn;
+    }
+
+    async function askQuestion(question, spoken) {
         const trimmed = (question || "").trim();
         if (!trimmed || isBusy) return;
+
+        if (/^(undo|undo (that|it|this)|cancel (that|it)|remove (that|it))[.!]?$/i.test(trimmed)) {
+            input.value = "";
+            appendMessage("user", trimmed);
+            if (lastUndoBtn) {
+                lastUndoBtn.click();
+            } else {
+                appendMessage("assistant", "There is nothing to undo.", "undo");
+            }
+            return;
+        }
 
         isBusy = true;
         sendBtn.disabled = true;
@@ -476,14 +565,7 @@ document.addEventListener("DOMContentLoaded", function () {
         showTyping();
 
         try {
-            const response = await fetch(askUrl, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "X-CSRFToken": csrfInput ? csrfInput.value : ""
-                },
-                body: JSON.stringify({ question: trimmed })
-            });
+            const response = await postJson(askUrl, { question: trimmed });
 
             const data = await response.json().catch(function () { return {}; });
             hideTyping();
@@ -495,11 +577,15 @@ document.addEventListener("DOMContentLoaded", function () {
                     data.intent || "error"
                 );
             } else {
-                appendMessage(
+                const row = appendMessage(
                     "assistant",
                     data.answer || "No answer was returned.",
                     data.intent || "info"
                 );
+                if (data.data && Array.isArray(data.data.created) && data.data.created.length) {
+                    addUndoButton(row, data.data.created);
+                }
+                if (spoken && data.answer) speak(data.answer);
                 if (data.suggestions) {
                     updatePromptChips(data.suggestions);
                 }
@@ -514,9 +600,84 @@ document.addEventListener("DOMContentLoaded", function () {
         } finally {
             isBusy = false;
             sendBtn.disabled = false;
-            input.focus();
+            if (!spoken) input.focus();
         }
     }
+
+    // --- Voice input (built into Chrome, Edge and Safari) ---
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const VOICE_ERRORS = {
+        "not-allowed": "Microphone is blocked. Allow it in your browser's site settings and try again.",
+        "service-not-allowed": "Voice is blocked in this browser. Please type instead.",
+        "audio-capture": "No microphone was found.",
+        "no-speech": "I didn't hear anything. Tap the mic and try again.",
+        "network": "Voice needs an internet connection in this browser. Please type instead."
+    };
+    let recognition = null;
+
+    function setVoiceStatus(text) {
+        voiceStatus.textContent = text;
+        voiceStatus.hidden = !text;
+    }
+
+    function setListening(on) {
+        micBtn.classList.toggle("listening", on);
+        micBtn.setAttribute("aria-pressed", on ? "true" : "false");
+        micBtn.setAttribute("aria-label", on ? "Stop listening" : "Speak");
+        input.placeholder = on ? "Listening..." : defaultPlaceholder;
+    }
+
+    function startListening() {
+        if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+        let heard = "";
+        let failed = false;
+        recognition = new Recognition();
+        recognition.lang = "en-IN";
+        recognition.interimResults = true;
+        recognition.onresult = function (event) {
+            let live = "";
+            heard = "";
+            for (const result of event.results) {
+                live += result[0].transcript;
+                if (result.isFinal) heard += result[0].transcript;
+            }
+            input.value = live;
+        };
+        recognition.onerror = function (event) {
+            failed = true;
+            if (event.error !== "aborted") {
+                setVoiceStatus(VOICE_ERRORS[event.error] || "Voice didn't work. Please try again or type.");
+            }
+        };
+        recognition.onend = function () {
+            recognition = null;
+            setListening(false);
+            if (heard.trim()) {
+                setVoiceStatus("");
+                askQuestion(heard, true);
+            } else if (!failed) {
+                setVoiceStatus(VOICE_ERRORS["no-speech"]);
+            }
+        };
+        try {
+            recognition.start();
+            setListening(true);
+            setVoiceStatus("Listening... speak now.");
+        } catch (err) {
+            recognition = null;
+            setVoiceStatus("Voice didn't start. Please try again.");
+        }
+    }
+
+    micBtn.addEventListener("click", function () {
+        if (!Recognition) {
+            setVoiceStatus("This browser can't listen to your voice. Use Chrome or Edge, or type instead.");
+        } else if (recognition) {
+            recognition.stop();
+        } else if (!isBusy) {
+            startListening();
+        }
+    });
 
     form.addEventListener("submit", function (e) {
         e.preventDefault();
@@ -532,6 +693,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     clearBtn.addEventListener("click", function () {
         messagesEl.innerHTML = "";
+        lastUndoBtn = null;
         messagesEl.appendChild(welcomeNode.cloneNode(true));
         scrollToBottom();
     });

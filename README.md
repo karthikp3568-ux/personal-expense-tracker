@@ -17,10 +17,11 @@ A production-style, full-stack, multi-user **Personal Expense Tracker (v3.0)** b
 - **Income & Net Cash Flow (`/income`):** Track income streams (`Salary`, `Freelance`, `Investment`, `Gift`, `Refund`, `Other`), compute **Net Balance** and **Savings Rate (%)**, and visualize monthly cashflow.
 - **Recurring Bills Scheduler (`/recurring`):** Manage `daily`/`weekly`/`monthly`/`yearly` bills with overdue/due-today badges, pause/resume toggles, safe month-end/leap-year date clamping, and one-click **Process Due Bills**.
 - **Subscription Management (`/subscriptions`):** Track active/cancelled subscriptions (`weekly`/`monthly`/`quarterly`/`yearly`), normalized monthly & yearly costs, and upcoming renewals.
+- **Lend & Borrow (`/lend-borrow`):** Record money lent or borrowed. Entries with the same name add up ("Kiran owes you ₹200"), with full or partial payback.
 - **Savings Goals (`/goals`):** Goal cards with progress bars, remaining amounts, months left, required monthly savings, inline contributions, and milestone badges.
 - **Shared Expenses / Split Groups (`/shared`):** Group creation, member linking, penny-balanced equal & custom splits, live net balances, greedy simplified debt settlements, and strict group-member authorization.
 - **AI Financial Intelligence (`/insights` & `/insights/api/intelligence`):** Pure-Python statistical engine computing **Financial Health Score (0–100)**, **month-end spend forecast**, **anomaly detection (z-score / IQR)**, **category momentum alerts**, and **actionable recommendations**.
-- **Finance Assistant (`/assistant`):** Authenticated zero-paid-API NLP bot answering monthly/yearly/category spend, comparisons, remaining budget, upcoming bills & renewals, savings, goals, and health score.
+- **Finance Assistant (`/assistant`):** Authenticated zero-paid-API NLP bot answering monthly/yearly/category spend, comparisons, remaining budget, upcoming bills & renewals, savings, goals, and health score. Speak or type "I spent 200 on lunch" or "I lent Kiran 100" to add entries, with Undo.
 - **Receipt Scanning (`/receipts/scan`):** Pillow-validated image upload (`8 MB` cap + bomb guards) with optional local Tesseract OCR (honest manual-review fallback when Tesseract binary is absent in container/host).
 - **Notification Center (`/notifications`):** Deduplicated alerts for 75%/90%/100% budgets, recurring bills, upcoming & overdue subscriptions, goal milestones, and monthly summaries + live topbar unread badge.
 - **Data Portability & Statements:** Filtered **CSV** (formula-injection sanitized), **Excel (`.xlsx`)**, **PDF (`.pdf`)**, **JSON Backup**, validated **CSV Bulk Import** (`/expenses/import`), and **A4 Printable Monthly Statement** (`/expenses/report`).
@@ -30,7 +31,7 @@ A production-style, full-stack, multi-user **Personal Expense Tracker (v3.0)** b
 ### DevOps, CI/CD & Observability
 - **Docker & Compose:** Hardened non-root `python:3.12-slim` + **Gunicorn (`--workers 1 --threads 8`)** image orchestrated with **MySQL 8.0**, persistent `mysql_data` volume, `expense_net` bridge network, health checks, optional `DB_SSL_CA` TLS, and startup retry loop.
 - **Observability Stack:** `/health/live`, `/health/ready`, Prometheus `/metrics` (optional `METRICS_TOKEN` bearer auth + 5s TTL DB probe cache + `version="3.0.0"`), plus optional **Prometheus (`:9090`) + Grafana (`:3000`)** overlay via `docker-compose.monitoring.yml`.
-- **GitHub Actions CI/CD:** Chained [`ci.yml`](.github/workflows/ci.yml) (`flake8` → real `mysql:8.0` service + idempotent `001_v3_expansion.sql` migration test → `pytest` w/ JUnit & coverage → Docker build + liveness/metrics smoke check → lowercase GHCR publish) and [`cd.yml`](.github/workflows/cd.yml) (Render Blueprint hook or SSH Docker Compose with retry health probe).
+- **GitHub Actions CI/CD:** Chained [`ci.yml`](.github/workflows/ci.yml) (`flake8` → real `mysql:8.0` service + idempotent `001_v3_expansion.sql` and `002_lend_borrow.sql` migration tests → `pytest` w/ JUnit & coverage → Docker build + liveness/metrics smoke check → lowercase GHCR publish) and [`cd.yml`](.github/workflows/cd.yml) (Render Blueprint hook or SSH Docker Compose with retry health probe).
 
 ---
 
@@ -39,19 +40,19 @@ A production-style, full-stack, multi-user **Personal Expense Tracker (v3.0)** b
 ```text
 .
 ├── app/
-│   ├── __init__.py              # App factory, 19 Blueprints (72 routes), security headers, metrics
+│   ├── __init__.py              # App factory, 20 Blueprints (78 routes), security headers, metrics
 │   ├── constants.py             # Categories, income sources, subscriptions, currencies, themes
 │   ├── db.py                    # PyMySQL connection manager, DB_SSL_CA TLS, startup retry
 │   ├── decorators.py            # @login_required, @guest_only, is_safe_redirect_target
 │   ├── models/                  # Parameterized SQL repositories (15 MySQL tables)
 │   ├── services/                # Auth, expense, analytics, intelligence, assistant, OCR, export
 │   ├── forms/                   # Flask-WTF validation forms (core + fintech + v3)
-│   ├── routes/                  # 19 modular Flask Blueprints (incl. /metrics & /api/v2/overview)
+│   ├── routes/                  # 20 modular Flask Blueprints (incl. /metrics & /api/v2/overview)
 │   ├── templates/               # Responsive Jinja2 + Bootstrap 5.3 views (incl. print report)
 │   └── static/                  # Cyber-Slate CSS, futuristic.js (Ctrl+K), Chart.js scripts, SVG logo
 ├── database/
-│   ├── schema.sql               # MySQL 8.0 InnoDB schema (15 normalized tables)
-│   └── migrations/001_v3_expansion.sql  # Idempotent MySQL 8.0 upgrade migration
+│   ├── schema.sql               # MySQL 8.0 InnoDB schema (16 normalized tables)
+│   └── migrations/              # Idempotent upgrades: 001_v3_expansion.sql, 002_lend_borrow.sql
 ├── monitoring/prometheus.yml    # Prometheus scrape config targeting web:5000/metrics
 ├── scripts/
 │   ├── verify_docker.ps1        # PowerShell Docker Compose + DB + persistence checker

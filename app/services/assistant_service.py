@@ -2,7 +2,8 @@
 
 Answers natural-language spending, budget, upcoming-payment, savings-rate,
 financial health score, and goal-progress questions directly from the
-authenticated user's live MySQL/SQLite records.
+authenticated user's live MySQL/SQLite records. Sentences that describe money
+spent, lent, or borrowed are saved through voice_entry_service.
 """
 
 import calendar
@@ -16,7 +17,7 @@ from app.models import (
     recurring_model,
     transaction_model,
 )
-from app.services import intelligence_service
+from app.services import intelligence_service, lend_service, voice_entry_service
 
 QUICK_QUESTIONS = [
     "How much did I spend this month?",
@@ -27,6 +28,7 @@ QUICK_QUESTIONS = [
     "How much have I saved this year?",
     "What is my financial health score?",
     "How are my savings goals doing?",
+    "Who owes me money?",
 ]
 
 # Ordered so longer/more-specific phrases match before shorter ones.
@@ -667,11 +669,39 @@ def _handle_savings_goals(user_id, cur):
     }
 
 
+def _handle_lend_borrow(user_id, cur, text):
+    """Say who owes the user and whom the user owes."""
+
+    def money(value):
+        return _fmt(value, cur)
+
+    people = lend_service.get_people(user_id)
+    named = [p for p in people if re.search(rf"(?<!\w){re.escape(p['key'])}(?!\w)", text)]
+    open_people = named or [p for p in people if p["balance"] != 0]
+    if not open_people:
+        answer = "Nothing is pending. Nobody owes you money and you owe nobody."
+    else:
+        answer = "\n".join(voice_entry_service.balance_text(p, money) for p in open_people)
+    totals = lend_service.get_totals(people)
+    return {
+        "answer": answer,
+        "intent": "lend_borrow",
+        "data": {
+            "to_get": float(totals["to_get"]),
+            "to_give": float(totals["to_give"]),
+            "people": [
+                {"name": p["name"], "balance": float(p["balance"])} for p in open_people
+            ],
+        },
+        "suggestions": voice_entry_service.SAFE_SUGGESTIONS,
+    }
+
+
 def _fallback_response():
     return {
         "answer": (
-            "I couldn't recognize that question yet. I answer questions directly "
-            "from your live financial data. Try asking one of these:\n"
+            "I couldn't understand that yet. To add something, say it like "
+            "\"I spent 200 on lunch\" or \"I lent Kiran 100\". You can also ask:\n"
             "• How much did I spend this month?\n"
             "• What is my highest expense category?\n"
             "• How much did I spend on Food? (works for all 9 categories)\n"
@@ -696,6 +726,15 @@ def answer_question(user_id, question, currency_symbol="₹", reference_date=Non
         return _fallback_response()
 
     text = re.sub(r"\s+", " ", raw_q.lower()).strip()
+
+    # 0. Sentences that add an entry ("I spent 200 on lunch", "I lent Kiran 100")
+    added = voice_entry_service.handle(
+        user_id, raw_q, today, lambda value: _fmt(value, currency_symbol)
+    )
+    if added:
+        return added
+    if re.search(r"\b(?:owes?|owed|lent|lend|borrow|borrowed)\b", text):
+        return _handle_lend_borrow(user_id, currency_symbol, text)
 
     # 1. Compare this month vs last month
     if (

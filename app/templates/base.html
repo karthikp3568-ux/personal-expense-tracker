@@ -71,6 +71,10 @@
                 <i class="bi bi-credit-card-2-front"></i>
                 <span>Subscriptions</span>
             </a>
+            <a href="{{ url_for('debts.index') }}" data-command-id="lend-borrow" class="sidebar-link {% if request.endpoint and request.endpoint.startswith('debts.') %}active{% endif %}">
+                <i class="bi bi-arrow-left-right"></i>
+                <span>Lend &amp; Borrow</span>
+            </a>
             <a href="{{ url_for('goals.index') }}" data-command-id="goals" class="sidebar-link {% if request.endpoint and request.endpoint.startswith('goals.') %}active{% endif %}">
                 <i class="bi bi-piggy-bank"></i>
                 <span>Savings Goals</span>
@@ -105,10 +109,6 @@
             <a href="{{ url_for('settings.index') }}" data-command-id="settings" class="sidebar-link {% if request.endpoint and request.endpoint.startswith('settings.') %}active{% endif %}">
                 <i class="bi bi-gear"></i>
                 <span>Settings</span>
-            </a>
-            <a href="{{ url_for('devops.index') }}" data-command-id="devops" class="sidebar-link {% if request.endpoint == 'devops.index' %}active{% endif %}">
-                <i class="bi bi-infinity"></i>
-                <span>Why DevOps?</span>
             </a>
             <a href="{{ url_for('main.profile') }}" data-command-id="profile" class="sidebar-link {% if request.endpoint in ['main.profile', 'main.change_password'] %}active{% endif %}">
                 <i class="bi bi-person-circle"></i>
@@ -154,10 +154,6 @@
                     <span class="small">Quick Jump</span>
                     <span class="kbd-hint">Ctrl K</span>
                 </button>
-                <a href="{{ url_for('devops.index') }}" class="btn btn-outline-primary btn-sm d-none d-lg-inline-flex align-items-center gap-1" title="See why this project comes under DevOps">
-                    <i class="bi bi-infinity"></i>
-                    <span>Why DevOps?</span>
-                </a>
                 <a href="{{ url_for('notifications.index') }}" class="theme-toggle-btn position-relative text-decoration-none" title="Notifications" aria-label="Notifications">
                     <i class="bi bi-bell-fill"></i>
                     {% if unread_notifications_count %}
@@ -250,11 +246,6 @@
             <ul class="navbar-nav ms-auto align-items-lg-center gap-2 mt-3 mt-lg-0">
                 <li class="nav-item">
                     <a class="nav-link fw-medium px-3" href="{{ url_for('main.landing') }}#features">Features</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link fw-semibold text-primary px-3 d-inline-flex align-items-center gap-1" href="{{ url_for('devops.index') }}">
-                        <i class="bi bi-infinity"></i> Why DevOps?
-                    </a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link fw-medium px-3" href="{{ url_for('auth.login') }}">Sign In</a>

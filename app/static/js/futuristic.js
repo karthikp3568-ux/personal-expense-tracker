@@ -162,6 +162,14 @@
             keywords: "netflix spotify streaming renewal plans monthly yearly",
         },
         {
+            id: "lend-borrow",
+            label: "Lend & Borrow",
+            section: "Fintech Suite",
+            icon: "bi-arrow-left-right",
+            url: "/lend-borrow",
+            keywords: "loan debt owe owes lent borrowed friend pay back",
+        },
+        {
             id: "goals",
             label: "Savings Goals",
             section: "Fintech Suite",
@@ -264,14 +272,6 @@
             icon: "bi-gear",
             url: "/settings",
             keywords: "preferences currency theme notifications export delete account",
-        },
-        {
-            id: "devops",
-            label: "Why DevOps? (CI/CD Showcase)",
-            section: "System",
-            icon: "bi-infinity",
-            url: "/devops",
-            keywords: "devops docker github actions ci cd prometheus grafana why subject",
         },
         {
             id: "profile",
