@@ -10,7 +10,19 @@ SHORT_MONTHS = [name[:3] for _, name in MONTH_NAMES]
 
 def _monthly_series(user_id, year):
     """Build a 12-element monthly float list indexed Jan..Dec."""
-    rows = transaction_model.get_monthly_totals(user_id, year)
+    return _to_monthly_values(transaction_model.get_monthly_totals(user_id, year))
+
+
+def _sum_total(rows):
+    return round(float(sum(row["total"] or 0 for row in rows)), 2)
+
+
+def _sum_count(rows):
+    return sum(int(row["tx_count"] or 0) for row in rows)
+
+
+def _to_monthly_values(rows):
+    """Place monthly total rows into a 12-element list indexed Jan..Dec."""
     totals = [0.0] * 12
     for row in rows:
         idx = int(row["tx_month"]) - 1
@@ -22,8 +34,6 @@ def _monthly_series(user_id, year):
 def get_dashboard_data(user_id, reference_date=None):
     """Compute live dashboard KPI cards, recent transactions, and overview charts."""
     today = reference_date or date.today()
-    month_stats = transaction_model.get_period_total(user_id, today.year, today.month)
-    year_stats = transaction_model.get_period_total(user_id, today.year)
     lifetime_stats = transaction_model.get_user_lifetime_stats(user_id)
     month_categories = transaction_model.get_category_totals(
         user_id, year=today.year, month=today.month
@@ -46,15 +56,17 @@ def get_dashboard_data(user_id, reference_date=None):
         CATEGORY_COLORS.get(label, "#64748b") for label in category_labels
     ]
 
-    monthly_values = _monthly_series(user_id, today.year)
+    # Month and year totals come from rows already fetched, saving two queries
+    monthly_rows = transaction_model.get_monthly_totals(user_id, today.year)
+    monthly_values = _to_monthly_values(monthly_rows)
 
     return {
         "current_month_label": today.strftime("%B %Y"),
         "current_year": today.year,
-        "month_total": round(float(month_stats["total"] or 0), 2),
-        "month_tx_count": int(month_stats["tx_count"] or 0),
-        "year_total": round(float(year_stats["total"] or 0), 2),
-        "year_tx_count": int(year_stats["tx_count"] or 0),
+        "month_total": _sum_total(month_categories),
+        "month_tx_count": _sum_count(month_categories),
+        "year_total": _sum_total(monthly_rows),
+        "year_tx_count": _sum_count(monthly_rows),
         "total_transactions": int(lifetime_stats["tx_count"] or 0),
         "top_category": top_category,
         "top_category_amount": top_category_amount,

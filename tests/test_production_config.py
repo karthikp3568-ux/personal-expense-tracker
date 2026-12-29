@@ -34,3 +34,18 @@ def test_database_ssl_options():
     assert _connect_kwargs(_db_config(DB_SSL_CA="/ca.pem"))["ssl"] == {"ca": "/ca.pem"}
     with pytest.raises(ssl.SSLError):
         _connect_kwargs(_db_config(DB_SSL_CA="-----BEGIN CERTIFICATE-----\nbad\n-----END CERTIFICATE-----"))
+
+
+def test_ssl_context_is_reused_between_connections():
+    from app.db import _connect_kwargs
+
+    first = _connect_kwargs(_db_config(DB_SSL=True))["ssl"]
+    assert _connect_kwargs(_db_config(DB_SSL=True))["ssl"] is first
+
+
+def test_vercel_runs_next_to_the_database():
+    import json
+    from pathlib import Path
+
+    config = json.loads(Path("vercel.json").read_text(encoding="utf-8"))
+    assert config["regions"] == ["sin1"]

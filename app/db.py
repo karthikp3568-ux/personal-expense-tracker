@@ -3,11 +3,18 @@
 import logging
 import ssl
 import time
+from functools import lru_cache
 import pymysql
 from pymysql.cursors import DictCursor
 from flask import current_app, g
 
 logger = logging.getLogger(__name__)
+
+
+@lru_cache(maxsize=4)
+def _ssl_context(cadata=None):
+    """Build a verifying TLS context once; loading certificates per request is slow."""
+    return ssl.create_default_context(cadata=cadata)
 
 
 def _connect_kwargs(config):
@@ -26,11 +33,11 @@ def _connect_kwargs(config):
     if ca and ca.lstrip().startswith("-----BEGIN"):
         # Certificate text pasted into an environment variable (e.g. on Vercel)
         pem = ca.replace("\\n", "\n")
-        kwargs["ssl"] = ssl.create_default_context(cadata=pem)
+        kwargs["ssl"] = _ssl_context(pem)
     elif ca:
         kwargs["ssl"] = {"ca": ca}
     elif config.get("DB_SSL"):
-        kwargs["ssl"] = ssl.create_default_context()
+        kwargs["ssl"] = _ssl_context()
     return kwargs
 
 
