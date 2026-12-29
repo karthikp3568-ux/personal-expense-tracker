@@ -18,6 +18,7 @@ A production-style, full-stack, multi-user **Personal Expense Tracker (v3.0)** b
 - **Recurring Bills Scheduler (`/recurring`):** Manage `daily`/`weekly`/`monthly`/`yearly` bills with overdue/due-today badges, pause/resume toggles, safe month-end/leap-year date clamping, and one-click **Process Due Bills**.
 - **Subscription Management (`/subscriptions`):** Track active/cancelled subscriptions (`weekly`/`monthly`/`quarterly`/`yearly`), normalized monthly & yearly costs, and upcoming renewals.
 - **Lend & Borrow (`/lend-borrow`):** Record money lent or borrowed. Entries with the same name add up ("Kiran owes you ₹200"), with full or partial payback.
+- **Bank Messages (`/bank-messages`):** Reads UPI and card payments from bank SMS, pasted in or sent by an Android phone through a secret link. Learns categories, skips repeats, and asks when unsure. Message text is never stored.
 - **Savings Goals (`/goals`):** Goal cards with progress bars, remaining amounts, months left, required monthly savings, inline contributions, and milestone badges.
 - **Shared Expenses / Split Groups (`/shared`):** Group creation, member linking, penny-balanced equal & custom splits, live net balances, greedy simplified debt settlements, and strict group-member authorization.
 - **AI Financial Intelligence (`/insights` & `/insights/api/intelligence`):** Pure-Python statistical engine computing **Financial Health Score (0–100)**, **month-end spend forecast**, **anomaly detection (z-score / IQR)**, **category momentum alerts**, and **actionable recommendations**.
@@ -47,12 +48,12 @@ A production-style, full-stack, multi-user **Personal Expense Tracker (v3.0)** b
 │   ├── models/                  # Parameterized SQL repositories (15 MySQL tables)
 │   ├── services/                # Auth, expense, analytics, intelligence, assistant, OCR, export
 │   ├── forms/                   # Flask-WTF validation forms (core + fintech + v3)
-│   ├── routes/                  # 20 modular Flask Blueprints (incl. /metrics & /api/v2/overview)
+│   ├── routes/                  # 21 modular Flask Blueprints (incl. /metrics & /api/v2/overview)
 │   ├── templates/               # Responsive Jinja2 + Bootstrap 5.3 views (incl. print report)
 │   └── static/                  # Cyber-Slate CSS, futuristic.js (Ctrl+K), Chart.js scripts, SVG logo
 ├── database/
-│   ├── schema.sql               # MySQL 8.0 InnoDB schema (16 normalized tables)
-│   └── migrations/              # Idempotent upgrades: 001_v3_expansion.sql, 002_lend_borrow.sql
+│   ├── schema.sql               # MySQL 8.0 InnoDB schema (19 normalized tables)
+│   └── migrations/              # Idempotent upgrades: 001_v3_expansion.sql, 002_lend_borrow.sql, 003_bank_messages.sql
 ├── monitoring/prometheus.yml    # Prometheus scrape config targeting web:5000/metrics
 ├── scripts/
 │   ├── verify_docker.ps1        # PowerShell Docker Compose + DB + persistence checker

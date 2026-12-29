@@ -8,14 +8,17 @@ from app.constants import ALLOWED_SORT_OPTIONS
 from app.db import execute, execute_rowcount, fetch_all, fetch_one
 
 
-def create_transaction(user_id, amount, category, description, transaction_date):
+def create_transaction(
+    user_id, amount, category, description, transaction_date, commit=True
+):
     """Insert a new expense record for the given user."""
     query = """
         INSERT INTO transactions
             (user_id, amount, category, description, transaction_date)
         VALUES (%s, %s, %s, %s, %s)
     """
-    return execute(query, (user_id, amount, category, description, transaction_date))
+    params = (user_id, amount, category, description, transaction_date)
+    return execute(query, params, commit=commit)
 
 
 def get_transaction_by_id(transaction_id, user_id):

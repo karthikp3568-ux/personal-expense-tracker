@@ -170,6 +170,14 @@
             keywords: "loan debt owe owes lent borrowed friend pay back",
         },
         {
+            id: "bank-messages",
+            label: "Bank Messages",
+            section: "Fintech Suite",
+            icon: "bi-chat-left-text",
+            url: "/bank-messages",
+            keywords: "upi sms phonepe gpay paytm bank automatic debited credited",
+        },
+        {
             id: "goals",
             label: "Savings Goals",
             section: "Fintech Suite",

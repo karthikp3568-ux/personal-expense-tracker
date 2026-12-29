@@ -14,7 +14,7 @@ from flask import (
 from app.constants import CATEGORIES, MONTH_NAMES, SORT_LABELS
 from app.decorators import is_safe_redirect_target, login_required
 from app.forms.expense_forms import ExpenseForm
-from app.services import expense_service
+from app.services import bank_message_service, expense_service
 
 expense_bp = Blueprint("expenses", __name__, url_prefix="/expenses")
 
@@ -236,6 +236,10 @@ def edit(transaction_id):
             )
             if not updated:
                 abort(404)
+            if form.category.data != expense["category"]:
+                bank_message_service.learn_from_edit(
+                    user_id, transaction_id, form.category.data
+                )
             flash("Expense updated successfully!", "success")
             return redirect(url_for("expenses.history"))
         except ValueError as exc:

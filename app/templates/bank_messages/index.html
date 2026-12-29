@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}Bank Messages{% endblock %}
+{% block page_heading %}Bank Messages{% endblock %}
+{% block page_subheading %}Add UPI and card payments from your bank's SMS{% endblock %}
+
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{% block content %}
+{% if pending %}
+<div class="pet-card mb-4">
+    <div class="pet-card-header border-bottom pb-3">
+        <div>
+            <h2 class="pet-card-title">Please check ({{ pending|length }})</h2>
+            <p class="pet-card-subtitle">These are not counted until you save them.</p>
+        </div>
+    </div>
+    <div class="pet-card-body">
+        {% for p in pending %}
+        <form method="POST" action="{{ url_for('bank_messages.resolve', payment_id=p.id) }}" class="{% if not loop.first %}border-top pt-3 mt-3{% endif %}">
+            {{ csrf() }}
+            <div class="d-flex flex-wrap justify-content-between gap-2">
+                <span class="fw-semibold text-break">{{ 'Paid to' if p.direction == 'paid' else 'Received from' }} {{ p.payee }}</span>
+                <span class="fw-bold {{ 'text-danger' if p.direction == 'paid' else 'text-success' }}">{{ p.amount|currency }}</span>
+            </div>
+            <div class="small text-muted mb-2">{{ p.entry_date.strftime('%d %b %Y') }} &middot; {{ p.reason }}</div>
+            <div class="row g-2 align-items-end">
+                <div class="col-12 col-md-4">
+                    <label class="form-label small" for="choice{{ p.id }}">What was it?</label>
+                    <select class="form-select" id="choice{{ p.id }}" name="choice" required>
+                        <option value="">Choose...</option>
+                        {% for value, label in p.choices %}<option value="{{ value }}" {% if value == p.suggestion %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="col-12 col-md-5">
+                    <label class="form-label small" for="name{{ p.id }}">Name or note</label>
+                    <input class="form-control" id="name{{ p.id }}" name="name" maxlength="100" value="{{ p.payee }}">
+                </div>
+                <div class="col-12 col-md-3">
+                    <button type="submit" class="btn btn-primary w-100"><i class="bi bi-check2 me-1"></i>Save</button>
+                </div>
+                {% if p.payee_key %}
+                <div class="col-12">
+                    <div class="form-check small">
+                        <input class="form-check-input" type="checkbox" name="remember" value="1" id="remember{{ p.id }}" {% if p.direction == 'paid' %}checked{% endif %}>
+                        <label class="form-check-label" for="remember{{ p.id }}">Remember this for {{ p.payee }}{% if p.direction == 'paid' %} (categories and "Don't count" then happen by themselves){% endif %}</label>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </form>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<div class="pet-card mb-4">
+    <div class="pet-card-header border-bottom pb-3">
+        <div>
+            <h2 class="pet-card-title">Paste a message</h2>
+            <p class="pet-card-subtitle">Leave an empty line between messages to add several. The message itself is not stored.</p>
+        </div>
+    </div>
+    <div class="pet-card-body">
+        <form method="POST" action="{{ url_for('bank_messages.paste') }}">
+            {{ csrf() }}
+            <label class="form-label" for="messages">Bank SMS</label>
+            <textarea class="form-control mb-3" id="messages" name="messages" rows="4" required placeholder="Dear UPI user A/C X1234 debited by 250.00 on date 21Dec26 trf to SWIGGY Refno ..."></textarea>
+            <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Read message</button>
+        </form>
+    </div>
+</div>
+
+<div class="pet-card mb-4">
+    <div class="pet-card-header border-bottom pb-3">
+        <div>
+            <h2 class="pet-card-title">Automatic from your Android phone</h2>
+            <p class="pet-card-subtitle">{{ 'Your phone link is on.' if has_link else 'Create a secret link, then let an automation app send bank messages to it.' }}</p>
+        </div>
+    </div>
+    <div class="pet-card-body">
+        {% if link_url %}
+        <div class="alert alert-warning">
+            <label class="form-label fw-semibold" for="phoneLink">Your secret link. Copy it now, because it is shown only once.</label>
+            <input class="form-control" id="phoneLink" readonly value="{{ link_url }}" onclick="this.select()">
+            <div class="small mt-2">Anyone with this link can add payments to your account, but can't see anything in it.</div>
+        </div>
+        {% endif %}
+        <details class="mb-3" {% if link_url %}open{% endif %}>
+            <summary>How to set up your phone</summary>
+            <ol class="small mt-2 mb-0">
+                <li>In an automation app such as MacroDroid, make a new macro that runs when an <strong>SMS is received</strong>.</li>
+                <li>Limit it to your bank's sender name, for example one containing <strong>SBI</strong>, and to messages containing <strong>debited</strong> or <strong>credited</strong>. Don't send every SMS.</li>
+                <li>Add an <strong>HTTP request</strong> action: method <strong>POST</strong>, the secret link as the address, and the <strong>SMS message text</strong> as the body (plain text).</li>
+                <li>Allow the app to run in the background, then try it with a small payment.</li>
+            </ol>
+        </details>
+        <div class="d-flex flex-wrap gap-2">
+            <form method="POST" action="{{ url_for('bank_messages.create_link') }}" {% if has_link %}onsubmit="return confirm('The old link will stop working. Continue?');"{% endif %}>
+                {{ csrf() }}
+                <button type="submit" class="btn btn-outline-primary"><i class="bi bi-link-45deg me-1"></i>{{ 'Create a new link' if has_link else 'Create secret link' }}</button>
+            </form>
+            {% if has_link %}
+            <form method="POST" action="{{ url_for('bank_messages.delete_link') }}">
+                {{ csrf() }}
+                <button type="submit" class="btn btn-outline-danger">Turn off</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% if recent %}
+<div class="pet-card">
+    <div class="pet-card-header"><h2 class="pet-card-title">Recent</h2></div>
+    <div class="pet-card-body">
+        <ul class="list-unstyled mb-0">
+            {% for p in recent %}
+            <li class="d-flex align-items-center justify-content-between gap-2 py-2 {% if not loop.first %}border-top{% endif %}">
+                <div class="small">
+                    <span class="fw-semibold text-break">{{ p.payee }} &middot; {{ p.amount|currency }}</span>
+                    <div class="text-muted">{{ p.entry_date.strftime('%d %b %Y') }} &middot; {{ 'Not counted' if p.status == 'skipped' else ('Paid' if p.direction == 'paid' else 'Received') }}</div>
+                </div>
+                {% if p.transaction_id %}
+                <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('expenses.edit', transaction_id=p.transaction_id) }}">Edit</a>
+                {% elif p.status == 'skipped' and p.payee_key %}
+                <form method="POST" action="{{ url_for('bank_messages.forget', payment_id=p.id) }}">
+                    {{ csrf() }}
+                    <button type="submit" class="btn btn-sm btn-outline-secondary">Ask me next time</button>
+                </form>
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

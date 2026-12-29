@@ -65,6 +65,8 @@ jobs:
           mysql -h 127.0.0.1 -P 3306 -u root -pci_root_password < <(sed 's/`personal_expense_tracker`/`personal_expense_tracker_test`/g' database/migrations/001_v3_expansion.sql)
           mysql -h 127.0.0.1 -P 3306 -u root -pci_root_password < <(sed 's/`personal_expense_tracker`/`personal_expense_tracker_test`/g' database/migrations/002_lend_borrow.sql)
           mysql -h 127.0.0.1 -P 3306 -u root -pci_root_password < <(sed 's/`personal_expense_tracker`/`personal_expense_tracker_test`/g' database/migrations/002_lend_borrow.sql)
+          mysql -h 127.0.0.1 -P 3306 -u root -pci_root_password < <(sed 's/`personal_expense_tracker`/`personal_expense_tracker_test`/g' database/migrations/003_bank_messages.sql)
+          mysql -h 127.0.0.1 -P 3306 -u root -pci_root_password < <(sed 's/`personal_expense_tracker`/`personal_expense_tracker_test`/g' database/migrations/003_bank_messages.sql)
 
       - name: 6. Run automated tests with Pytest & coverage
         run: |

@@ -106,6 +106,14 @@ def mark_read(notif_id, user_id):
     )
 
 
+def mark_read_by_key(user_id, dedup_key):
+    """Mark the notification with this dedup_key as read."""
+    return execute_rowcount(
+        "UPDATE notifications SET is_read = 1 WHERE user_id = %s AND dedup_key = %s",
+        (user_id, dedup_key),
+    )
+
+
 def mark_all_read(user_id):
     """Mark all unread notifications for user_id as read."""
     return execute_rowcount(
