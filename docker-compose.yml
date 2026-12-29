@@ -32,7 +32,6 @@ services:
     environment:
       FLASK_ENV: ${FLASK_ENV:-production}
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
-      DEMO_LOGIN_ENABLED: ${DEMO_LOGIN_ENABLED:-false}
       METRICS_TOKEN: ${METRICS_TOKEN:-}
       CURRENCY_SYMBOL: ${CURRENCY_SYMBOL:-₹}
       DB_HOST: db

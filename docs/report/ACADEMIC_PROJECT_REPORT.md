@@ -337,7 +337,7 @@ The **Personal Expense Tracker v2.0 (FinPulse Suite)** delivers a polished, secu
   docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up --build -d
   .\scripts\verify_docker.ps1 -VerifyPersistence
 
-  # Local Zero-Setup Preview (demo / Demo1234)
+  # Local Zero-Setup Preview (create your own account)
   .\.venv\Scripts\python.exe scripts\run_local_preview.py
 
   # Lint & Tests

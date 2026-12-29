@@ -55,7 +55,7 @@ git push -u origin develop
 # 1. Create your local .env from the template
 Copy-Item .env.example .env
 notepad .env   # Required: SECRET_KEY, DB_PASSWORD, and MYSQL_ROOT_PASSWORD
-               # Public deployment: DEMO_LOGIN_ENABLED=false and set METRICS_TOKEN
+               # Public deployment: set METRICS_TOKEN
 
 # 2. Validate compose configuration
 docker compose config --quiet

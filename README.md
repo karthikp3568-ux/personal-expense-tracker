@@ -56,7 +56,7 @@ A production-style, full-stack, multi-user **Personal Expense Tracker (v3.0)** b
 ├── monitoring/prometheus.yml    # Prometheus scrape config targeting web:5000/metrics
 ├── scripts/
 │   ├── verify_docker.ps1        # PowerShell Docker Compose + DB + persistence checker
-│   └── run_local_preview.py     # Zero-setup local SQLite preview launcher (demo/Demo1234)
+│   └── run_local_preview.py     # Zero-setup local SQLite preview launcher
 ├── tests/                       # 46 automated pytest checks (auth, CRUD, v2/v3, IDOR, CSRF, review)
 ├── docs/
 │   ├── DEVOPS_GUIDE.md          # Windows/VS Code/PowerShell Git, Docker, CI failure demo & CD guide
@@ -83,7 +83,7 @@ A production-style, full-stack, multi-user **Personal Expense Tracker (v3.0)** b
 ```powershell
 Copy-Item .env.example .env
 notepad .env   # Required: strong SECRET_KEY, DB_PASSWORD, MYSQL_ROOT_PASSWORD
-               # Public deployment: DEMO_LOGIN_ENABLED=false and set METRICS_TOKEN
+               # Public deployment: set METRICS_TOKEN
 
 # App + MySQL 8.0
 docker compose up --build -d
@@ -101,7 +101,7 @@ docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up --build
 .\.venv\Scripts\python.exe scripts\run_local_preview.py
 ```
 
-Open `http://127.0.0.1:5000` and sign in with `demo` / `Demo1234` (persistent `local_preview.db` pre-seeded with realistic expenses, budgets, income, recurring bills, goals, and anomaly data).
+Open `http://127.0.0.1:5000` and create an account. Your data is kept in `local_preview.db`.
 
 ### Option 3: Local Development Against MySQL 8.0
 
