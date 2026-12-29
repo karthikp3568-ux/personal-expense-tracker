@@ -19,7 +19,7 @@ DEVOPS_ARTIFACTS = [
     (".github/workflows/ci.yml", "Flake8, MySQL 8.0, migration check, Pytest, Docker build, GHCR", "CI Pipeline"),
     (".github/workflows/cd.yml", "Chained deployment gated on CI success via GitHub Secrets", "CD Pipeline"),
     ("render.yaml", "Infrastructure-as-Code Blueprint for Docker cloud hosting", "IaC / Hosting"),
-    ("database/schema.sql", "15 normalized MySQL 8.0 InnoDB tables with constraints & indexes", "Database"),
+    ("database/schema.sql", "16 normalized MySQL 8.0 InnoDB tables with constraints & indexes", "Database"),
     ("database/migrations/001_v3_expansion.sql", "Idempotent MySQL 8.0 upgrade migration script", "Migrations"),
     ("scripts/verify_docker.ps1", "Automated PowerShell Compose, DB & persistence verifier", "Automation"),
     (".flake8", "Enforced PEP 8 / code-quality linting configuration", "Code Quality"),

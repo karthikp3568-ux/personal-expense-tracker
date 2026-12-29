@@ -22,6 +22,7 @@ from app.forms.v3_forms import (
 from app.models import (
     audit_model,
     budget_model,
+    debt_model,
     goal_model,
     income_model,
     recurring_model,
@@ -197,6 +198,7 @@ def export_data():
         "goals": goals,
         "recurring": recurring,
         "subscriptions": subscriptions,
+        "lend_borrow": debt_model.list_entries(user_id),
     }
     payload = json.dumps(archive, indent=2, default=_json_default)
     username = (user.get("username") if user else "account") or "account"

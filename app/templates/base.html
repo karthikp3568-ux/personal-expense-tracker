@@ -71,6 +71,10 @@
                 <i class="bi bi-credit-card-2-front"></i>
                 <span>Subscriptions</span>
             </a>
+            <a href="{{ url_for('debts.index') }}" data-command-id="lend-borrow" class="sidebar-link {% if request.endpoint and request.endpoint.startswith('debts.') %}active{% endif %}">
+                <i class="bi bi-arrow-left-right"></i>
+                <span>Lend &amp; Borrow</span>
+            </a>
             <a href="{{ url_for('goals.index') }}" data-command-id="goals" class="sidebar-link {% if request.endpoint and request.endpoint.startswith('goals.') %}active{% endif %}">
                 <i class="bi bi-piggy-bank"></i>
                 <span>Savings Goals</span>

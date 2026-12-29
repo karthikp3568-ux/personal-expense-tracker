@@ -101,6 +101,7 @@ def create_app(config_name=None, config_override=None):
     from app.routes.auth_routes import auth_bp
     from app.routes.budget_routes import budget_bp
     from app.routes.dashboard_routes import dashboard_bp
+    from app.routes.debt_routes import debt_bp
     from app.routes.devops_routes import devops_bp
     from app.routes.expense_routes import expense_bp
     from app.routes.goal_routes import goal_bp
@@ -127,6 +128,7 @@ def create_app(config_name=None, config_override=None):
     app.register_blueprint(income_bp)
     app.register_blueprint(recurring_bp)
     app.register_blueprint(subscription_bp)
+    app.register_blueprint(debt_bp)
     app.register_blueprint(goal_bp)
     app.register_blueprint(insights_bp)
     app.register_blueprint(assistant_bp)

@@ -9,7 +9,7 @@ from flask import (
     session,
 )
 from app.decorators import login_required
-from app.services import assistant_service
+from app.services import assistant_service, voice_entry_service
 
 assistant_bp = Blueprint("assistant", __name__, url_prefix="/assistant")
 
@@ -21,6 +21,7 @@ def index():
     return render_template(
         "assistant/index.html",
         quick_questions=assistant_service.QUICK_QUESTIONS,
+        entry_examples=voice_entry_service.EXAMPLES,
     )
 
 
@@ -64,3 +65,30 @@ def api_ask():
         currency_symbol=currency_symbol,
     )
     return jsonify(result)
+
+
+@assistant_bp.route("/api/undo", methods=["POST"])
+@login_required
+def api_undo():
+    """Remove the entries the assistant just added for this user."""
+    payload = request.get_json(silent=True)
+    items = payload.get("created") if isinstance(payload, dict) else None
+    valid = (
+        isinstance(items, list)
+        and 0 < len(items) <= 20
+        and all(
+            isinstance(i, dict)
+            and i.get("type") in ("expense", "debt")
+            and type(i.get("id")) is int
+            for i in items
+        )
+    )
+    if not valid:
+        return jsonify({"answer": "There is nothing to undo.", "intent": "undo"}), 400
+    try:
+        removed = voice_entry_service.undo(session["user_id"], items)
+    except ValueError as exc:
+        return jsonify({"answer": str(exc), "intent": "undo"}), 409
+    if not removed:
+        return jsonify({"answer": "That entry was already removed.", "intent": "undo"}), 404
+    return jsonify({"answer": "Undone. I removed that entry.", "intent": "undo"})

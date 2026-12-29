@@ -202,6 +202,7 @@ def ensure_fresh_demo_account(reset=True):
             "audit_logs",
             "goals",
             "subscriptions",
+            "debts",
             "recurring_expenses",
             "income",
             "budgets",

@@ -162,6 +162,14 @@
             keywords: "netflix spotify streaming renewal plans monthly yearly",
         },
         {
+            id: "lend-borrow",
+            label: "Lend & Borrow",
+            section: "Fintech Suite",
+            icon: "bi-arrow-left-right",
+            url: "/lend-borrow",
+            keywords: "loan debt owe owes lent borrowed friend pay back",
+        },
+        {
             id: "goals",
             label: "Savings Goals",
             section: "Fintech Suite",
