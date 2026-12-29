@@ -51,6 +51,7 @@ class BaseConfig:
     DB_NAME = os.environ.get("DB_NAME", "personal_expense_tracker")
     DB_USER = os.environ.get("DB_USER", "expense_user")
     DB_PASSWORD = os.environ.get("DB_PASSWORD", "")
+    DB_SSL = _as_bool(os.environ.get("DB_SSL"), False)
     DB_SSL_CA = os.environ.get("DB_SSL_CA") or None
     DB_CONNECT_RETRIES = int(os.environ.get("DB_CONNECT_RETRIES", "15"))
     DB_CONNECT_RETRY_DELAY = float(os.environ.get("DB_CONNECT_RETRY_DELAY", "2"))

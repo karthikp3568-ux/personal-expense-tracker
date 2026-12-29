@@ -1,6 +1,7 @@
 """MySQL database connection management, parameterized helpers, and startup retry."""
 
 import logging
+import ssl
 import time
 import pymysql
 from pymysql.cursors import DictCursor
@@ -21,8 +22,15 @@ def _connect_kwargs(config):
         "autocommit": False,
         "connect_timeout": 5,
     }
-    if config.get("DB_SSL_CA"):
-        kwargs["ssl"] = {"ca": config["DB_SSL_CA"]}
+    ca = config.get("DB_SSL_CA")
+    if ca and ca.lstrip().startswith("-----BEGIN"):
+        # Certificate text pasted into an environment variable (e.g. on Vercel)
+        pem = ca.replace("\\n", "\n")
+        kwargs["ssl"] = ssl.create_default_context(cadata=pem)
+    elif ca:
+        kwargs["ssl"] = {"ca": ca}
+    elif config.get("DB_SSL"):
+        kwargs["ssl"] = ssl.create_default_context()
     return kwargs
 
 

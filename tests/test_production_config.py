@@ -31,3 +31,22 @@ def test_production_demo_login_is_opt_in(monkeypatch, value, expected):
         importlib.reload(config)
         assert config.ProductionConfig.DEMO_LOGIN_ENABLED is expected
     importlib.reload(config)
+
+
+def _db_config(**extra):
+    return {"DB_HOST": "h", "DB_PORT": 3306, "DB_USER": "u", "DB_PASSWORD": "p", "DB_NAME": "n", **extra}
+
+
+def test_database_ssl_options():
+    import ssl
+
+    import pytest
+
+    from app.db import _connect_kwargs
+
+    assert "ssl" not in _connect_kwargs(_db_config())
+    context = _connect_kwargs(_db_config(DB_SSL=True))["ssl"]
+    assert context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname
+    assert _connect_kwargs(_db_config(DB_SSL_CA="/ca.pem"))["ssl"] == {"ca": "/ca.pem"}
+    with pytest.raises(ssl.SSLError):
+        _connect_kwargs(_db_config(DB_SSL_CA="-----BEGIN CERTIFICATE-----\nbad\n-----END CERTIFICATE-----"))
